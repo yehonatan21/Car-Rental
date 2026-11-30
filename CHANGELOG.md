@@ -1,0 +1,93 @@
+# Changelog
+
+What changed in each release of the car rental app (every client site and the master console run the same code).
+Releases follow the numbers in [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md); each one is tagged `vX.Y.Z` on `main`,
+which deploys every site at once.
+
+## 2.3.0 (30/11/2026)
+
+Everything since 2.2: the pre-release review (100% test coverage, the bottlenecks it found), security and
+accessibility rounds, passkeys, phone notifications, error reporting, monitoring in the console, and Google sign-in
+for client sites with no manual setup.
+
+### Added
+- **Passkeys** (fingerprint, face, security key) for signing in, and confirming identity again before sensitive actions.
+  Off unless `PASSKEYS=on`.
+- **Manager levels**: owner, manager and view-only.
+- **Phone notifications** (Web Push) next to the e-mails: approvals, rejections, cancellations, reminders, and new
+  requests and registrations for managers.
+- **Installable app** (PWA) on phones.
+- **Requests nobody answers** cancel themselves at pickup time; booking times are picked from a time panel.
+- **Error reporting**: each site records its server errors; the console lists them, alerts on new kinds, and marks them
+  handled.
+- **Console monitoring** (`/master/metrics`): accounts, usage, e-mail volume, scheduled jobs, per-site numbers, and
+  visitors' request times per site (95th percentile, median, the database's share, over 24 hours).
+- **Console alerts by e-mail** when a site or an account needs attention, and a check-in at `HEALTHCHECK_URL` after
+  each scheduled run.
+- **Google sign-in for client sites, automatic**: creating a site with shared Google sign-in (now ticked by default),
+  or **Copy Google settings** on a client's page, sets the site's variables, lets the main site pass sign-ins on to it
+  (`GOOGLE_RELAY_ALLOWED`) and rebuilds both. The console itself signs in through the main site's address.
+- **Accessibility**: WCAG 2.1 AA / SI 5568 fixes, an accessibility statement, and form errors linked to their fields.
+- `MAIL_CONCURRENCY` (default 4): how many e-mails the scheduled jobs send at once.
+
+### Changed (faster)
+- **My bookings**: the settings are read once per page instead of once per booking (5 queries instead of 43 for
+  40 bookings), and the history comes 50 to a page.
+- **Scheduled jobs** send their e-mails 4 at a time instead of one after another; each reminder is still claimed just
+  before its own e-mail.
+- **A visit no longer waits** for an overdue job run on Vercel (`waitUntil`).
+- **Passwords are hashed off the main thread** in every request handler.
+- **An index for every scheduled clean-up**: no job reads a whole table any more.
+- **Site status** (asked by the console on every page): one statement for all its numbers instead of 26.
+- **Stored files are streamed** (license photos, vehicle documents, logo): at most one 1 MB chunk in memory.
+- **Console client list** reuses a site's status for 30 seconds.
+- **Sign-in** makes 8 queries instead of 10; the policy check is one query.
+- **Error storms**: one write per kind of error, repeats counted in memory and written together.
+- **Cold start** about 40% faster: the passkey library loads on first use.
+- **Deleting a user** clears their details from the action log in one pass instead of four.
+- Performance round: indexes, faster reports, paging, a lighter calendar, CDN caching.
+
+### Fixed
+- `npm start` on a port already in use crashed with an unrelated `TypeError`; it now prints the real error.
+- A database setup statement the hosted database interrupts is tried again (up to 3 times) instead of failing the
+  start.
+- The hosted database: a stale connection no longer fails the scheduled jobs.
+- Stored files: downloads from the hosted database work again (libsql returns `ArrayBuffer`s).
+- Shared Google sign-in for a new client pointed it at the console's own, unregistered address.
+- **Outage, 30/11/2026, about 7 minutes:** every site answered 503 after `web-push` 4 was deployed: it is an ES module
+  only, and Node on Vercel refused to `require()` it. Reverted at once (#36), then brought back loaded with `import()`
+  (#37), with a test that the app never `require()`s an ES module, run the way Vercel runs it.
+
+### Security
+- Fixes S-01 to S-11 from the security report, and the gaps from the external review: deleted users are forgotten,
+  the console signs in by form post, database keys expire and can be replaced from the console.
+
+### Dependencies
+- `@simplewebauthn/server` 14, `web-push` 4, `@vercel/functions` 3, `nodemailer` 10.6.1.
+
+### Development
+- Tests cover 100% of lines, and CI fails below that (was 80%).
+- CI runs every test against a hosted-style database (sqld) as well, plus the concurrency test.
+
+## 2.2.0 (19/11/2026): Simplify and report (release plan R6)
+- Vercel only: the Docker image, SSH deployment and their files are gone; shorter README, details in `docs/`.
+- Reports for managers: utilization, booked hours, idle days, busiest times, approval turnaround, cancellations.
+- The old two-step verification columns are dropped.
+
+## 1.3.0 (19/11/2026): Booking rules that match reality (release plan R3)
+- A car in service can't be booked or approved; its booked trips are listed so the manager can call those people.
+- No placeholder car on a first start: booking stays closed until a manager enters the car.
+- Escalation e-mails for requests nobody handles.
+
+## 1.2.0 (19/11/2026): Security hardening, round 2 (release plan R2)
+- CSRF checks on file uploads, limits on where the console sends its tokens, the Google relay only to known sites,
+  throttled and type-checked registration uploads, and the low findings (SEC-004 to SEC-014).
+
+## 1.1.0 (19/11/2026): Reminders that always go out (release plan R1)
+- A scheduled run every 10 minutes, independent of visits, for every site through the console.
+- An e-mail outbox with retries: a failed e-mail is sent again later, never lost, never twice.
+
+## 1.0.0
+- The booking system (Hebrew, RTL): registration with a driver's license, booking requests and approvals, a calendar,
+  e-mail reminders, Google sign-in, vehicle documents.
+- One app per client, managed from the master console; hosted on Vercel with a Turso database.

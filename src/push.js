@@ -5,10 +5,24 @@
 // carry no ID numbers or other personal details beyond what the e-mail's subject says.
 //
 // The site makes its own key pair (VAPID) once and keeps it in the database, so nothing needs configuring.
-const webpush = require('web-push');
+const crypto = require('node:crypto');
 const { db } = require('./db');
 const config = require('./config');
 const time = require('./time');
+
+// web-push (4 and later) is an ES module only, so it is loaded with import(), when a notification is sent. require()
+// of an ES module works on some Node versions and not others: on Vercel it failed every site's start (test/unit/
+// esm-imports.test.js guards against that).
+let lib = null;
+const webPush = () => (lib ||= import('web-push'));
+
+/** A VAPID key pair (P-256), made as web-push makes it: the keys padded to their full length, base64url. */
+function makeKeys() {
+  const ecdh = crypto.createECDH('prime256v1');
+  ecdh.generateKeys();
+  const pad = (buf, len) => (buf.length < len ? Buffer.concat([Buffer.alloc(len - buf.length), buf]) : buf);
+  return { publicKey: pad(ecdh.getPublicKey(), 65).toString('base64url'), privateKey: pad(ecdh.getPrivateKey(), 32).toString('base64url') };
+}
 
 let keys = null;
 /** The site's key pair, made on first use. Two instances racing: the first one written wins, both read it back. */
@@ -17,7 +31,7 @@ function vapid() {
   const get = () => Object.fromEntries(db.prepare("SELECT key, value FROM app_meta WHERE key IN ('vapid_public', 'vapid_private')").all().map((r) => [r.key, r.value]));
   let k = get();
   if (!k.vapid_public || !k.vapid_private) {
-    const made = webpush.generateVAPIDKeys();
+    const made = makeKeys();
     db.prepare("INSERT OR IGNORE INTO app_meta (key, value) VALUES ('vapid_public', ?)").run(made.publicKey);
     db.prepare("INSERT OR IGNORE INTO app_meta (key, value) VALUES ('vapid_private', ?)").run(made.privateKey);
     k = get();
@@ -61,13 +75,14 @@ function deviceName(ua) {
 /** Sends to one device: true when delivered; a device the push service no longer knows is forgotten. */
 async function deliver(row, payload) {
   const k = vapid();
-  const details = webpush.generateRequestDetails({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, JSON.stringify(payload), {
-    vapidDetails: { subject: config.mailFrom && /@/.test(config.mailFrom) ? `mailto:${config.mailFrom}` : config.baseUrl, publicKey: k.publicKey, privateKey: k.privateKey },
-    TTL: 6 * 3600, // undelivered after 6 hours (phone off): drop it, a late reminder misleads
-    urgency: payload.urgent ? 'high' : 'normal',
-    topic: payload.tag ? payload.tag.replace(/[^\w-]/g, '').slice(0, 32) : undefined,
-  });
   try {
+    const { generateRequestDetails } = await webPush();
+    const details = generateRequestDetails({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, JSON.stringify(payload), {
+      vapidDetails: { subject: config.mailFrom && /@/.test(config.mailFrom) ? `mailto:${config.mailFrom}` : config.baseUrl, publicKey: k.publicKey, privateKey: k.privateKey },
+      TTL: 6 * 3600, // undelivered after 6 hours (phone off): drop it, a late reminder misleads
+      urgency: payload.urgent ? 'high' : 'normal',
+      topic: payload.tag ? payload.tag.replace(/[^\w-]/g, '').slice(0, 32) : undefined,
+    });
     const res = await fetch(details.endpoint, { method: details.method, headers: details.headers, body: details.body, signal: AbortSignal.timeout(8000) });
     if (res.status === 404 || res.status === 410) { db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(row.id); return false; }
     if (!res.ok) { console.warn(`[push] ${res.status} from the push service`); return false; }

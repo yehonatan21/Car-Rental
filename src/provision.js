@@ -189,6 +189,26 @@ async function createDeployment(o, env, vars, fetchImpl, log = () => {}) {
   return { project: name, projectId: project.id, deploymentUrl: d.url };
 }
 
+/** The Vercel project that serves an address (e.g. the main site's), or null when no deployment of ours answers there. */
+async function projectOfHost(host, env, fetchImpl) {
+  const { call, q } = vercel(env, fetchImpl);
+  const r = await call('GET', `/v13/deployments/${encodeURIComponent(host)}${q()}`, null, { okStatuses: [404] });
+  return r.data?.projectId ? getProject(r.data.projectId, env, fetchImpl) : null;
+}
+
+/**
+ * The value of one of a project's plain (not secret) Production variables, '' when it has none. A secret's value
+ * can't be read back from Vercel: that is an error, not an empty value.
+ */
+async function plainEnv(projectId, key, env, fetchImpl) {
+  const { call, q } = vercel(env, fetchImpl);
+  const r = await call('GET', `/v9/projects/${encodeURIComponent(projectId)}/env${q()}`);
+  const e = (r.data?.envs || []).find((x) => x.key === key && [].concat(x.target || []).includes('production'));
+  if (!e) return '';
+  if (e.type !== 'plain' || typeof e.value !== 'string') throw new Error(`${key} is not a plain variable in Vercel, so it can't be read and extended`);
+  return e.value;
+}
+
 /** The project's own addresses (production domains), best first: custom domains, then *.vercel.app. */
 async function projectDomains(projectId, env, fetchImpl) {
   const { call, q } = vercel(env, fetchImpl);
@@ -240,5 +260,5 @@ module.exports = {
   newDatabaseKey, rotateDatabaseKey, KEY_LIFETIME, turso, vercel,
   providers, resourceName, validSlug, validate, api, SECRETS, instanceVars, randomSecret, clean,
   createDatabase, deleteDatabase, checkTurso,
-  getProject, ensureProject, setEnv, deploy, createDeployment, projectDomains, deleteProject, checkVercel,
+  getProject, ensureProject, setEnv, deploy, createDeployment, projectDomains, projectOfHost, plainEnv, deleteProject, checkVercel,
 };

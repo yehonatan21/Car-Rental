@@ -259,7 +259,7 @@ test('shared Google sign-in for a new client: through the console\'s address, or
   const own = new URL(config.baseUrl).origin;
   assert.deepEqual(master.sharedGoogleVars(), { GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'sec', GOOGLE_RELAY_URL: own });
   let page = (await boss.get('/master/clients/new')).text;
-  assert.match(page, /name="shared_google"/);
+  assert.match(page, /name="shared_google" value="1" checked>/, 'ticked by default, like the shared mailbox');
   assert.match(page, /דרך כתובת החזרה של האתר הזה/);
   assert.doesNotMatch(page, /GOOGLE_RELAY_ALLOWED/);
 
@@ -315,4 +315,16 @@ test('a new site whose Google sign-in could not be allowed on the main site: cre
   const f = boss.flash();
   assert.equal(f.type, 'warning');
   assert.match(f.text, /האתר של G New נוצר ונבנה עכשיו.*ההתחברות עם Google עוד לא תעבוד.*\(no project\)/);
+});
+
+test('the new-site form keeps the admin\'s choice for shared Google sign-in when it is shown again with errors', async (t) => {
+  const saved = { ...config.google };
+  t.after(() => Object.assign(config.google, saved));
+  Object.assign(config.google, { clientId: 'cid', clientSecret: 'sec' });
+  // Unticked, then sent with a mistake: still unticked. (An unticked box sends nothing.)
+  let r = await boss.post('/master/clients/new', { name: '', slug: 'g-off', manager_email: 'm@x.org' }, '/master/clients/new');
+  assert.equal(r.status, 400);
+  assert.match(r.text, /name="shared_google" value="1" >/);
+  r = await boss.post('/master/clients/new', { name: '', slug: 'g-on', manager_email: 'm@x.org', shared_google: '1' }, '/master/clients/new');
+  assert.match(r.text, /name="shared_google" value="1" checked>/);
 });

@@ -447,7 +447,7 @@ ${monitoringSection(req, clients, statuses, acc, own, ownDb)}`);
     ${smtp ? html`<label class="check"><input type="checkbox" name="shared_mail" value="1" ${v.shared_mail === undefined || v.shared_mail ? 'checked' : ''}>
       <span>שליחת המיילים של הלקוח מתיבת הדואר של מרכז הניהול (<span dir="ltr">${smtp.MAIL_FROM}</span>), בשם הלקוח</span></label>`
     : html`<p class="muted small">למרכז הניהול לא הוגדרה תיבת דואר, ולכן לאתר החדש לא יוגדרו מיילים. אפשר להוסיף אותם אחר כך בהגדרות הפרויקט שלו ב־Vercel.</p>`}
-    ${g ? html`<label class="check"><input type="checkbox" name="shared_google" value="1" ${v.shared_google ? 'checked' : ''}>
+    ${g ? html`<label class="check"><input type="checkbox" name="shared_google" value="1" ${v.shared_google === undefined || v.shared_google ? 'checked' : ''}>
       <span>התחברות עם Google (דרך כתובת החזרה של ${g.GOOGLE_RELAY_URL === new URL(config.baseUrl).origin ? 'האתר הזה'
         : html`<span dir="ltr">${g.GOOGLE_RELAY_URL}</span>`}, בלי שינוי ב־Google Cloud)</span></label>
       ${g.GOOGLE_RELAY_URL === new URL(config.baseUrl).origin ? '' : html`<p class="muted small">האתר החדש יתווסף אוטומטית

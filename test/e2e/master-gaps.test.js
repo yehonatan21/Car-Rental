@@ -271,3 +271,48 @@ test('shared Google sign-in for a new client: through the console\'s address, or
   assert.match(page, /דרך כתובת החזרה של <span dir="ltr">https:\/\/main\.example\.org<\/span>/);
   assert.match(page, /GOOGLE_RELAY_ALLOWED<\/code> של <span dir="ltr">https:\/\/main\.example\.org<\/span>/);
 });
+
+test('"copy Google settings" on a client\'s page: shown with a Google app and a Vercel project; each outcome is a message', async (t) => {
+  const saved = { ...config.google };
+  t.after(() => { Object.assign(config.google, saved); delete process.env.VERCEL_TOKEN; master.update('up', { vercel_project: '' }); });
+  Object.assign(config.google, { clientId: '', clientSecret: '', relayUrl: 'https://main.example.org' });
+  process.env.VERCEL_TOKEN = 'v-token';
+  master.update('up', { vercel_project: 'car-rental-up' });
+  assert.doesNotMatch((await boss.get('/master/clients/up')).text, /share-google/, 'no Google app on the console: no button');
+
+  Object.assign(config.google, { clientId: 'cid', clientSecret: 'sec' });
+  assert.match((await boss.get('/master/clients/up')).text, /action="\/master\/clients\/up\/share-google"/);
+
+  const share = t.mock.method(master, 'shareGoogle', async () => ({ relay: { site: 'https://main.example.org', added: ['https://up.example.org'] } }));
+  let r = await boss.post('/master/clients/up/share-google', {}, '/master/clients/up');
+  assert.equal(r.location, '/master/clients/up');
+  assert.match(flash(), /ההתחברות עם Google הוגדרה באתר של Up, והוא נבנה מחדש \(וגם https:\/\/main\.example\.org, שאושר בו להעביר אליו את ההתחברות\)/);
+  assert.equal(share.mock.calls[0].arguments[0].slug, 'up');
+  assert.equal(db.prepare("SELECT details FROM audit_log WHERE action = 'master.client_share_google' ORDER BY id DESC").get().details, 'up: https://up.example.org');
+
+  share.mock.mockImplementation(async () => ({ relay: null }));
+  await boss.post('/master/clients/up/share-google', {}, '/master/clients/up');
+  assert.match(flash(), /הוגדרה באתר של Up, והוא נבנה מחדש\. היא תעבוד/);
+
+  share.mock.mockImplementation(async () => false);
+  await boss.post('/master/clients/up/share-google', {}, '/master/clients/up');
+  assert.match(flash(), /לא הוגדרה התחברות עם Google/);
+
+  t.mock.method(console, 'warn', () => {});
+  share.mock.mockImplementation(async () => { throw new Error('Vercel is down'); });
+  r = await boss.post('/master/clients/up/share-google', {}, '/master/clients/up');
+  assert.equal(r.location, '/master/clients/up');
+  assert.equal(flash(), 'Vercel is down');
+});
+
+test('a new site whose Google sign-in could not be allowed on the main site: created, with one message saying what to do', async (t) => {
+  t.mock.method(master, 'createClient', async (o) => ({
+    client: master.add({ slug: o.slug, name: o.name }), database: { name: 'db' }, deployment: { project: 'p' }, googleRelay: { error: 'no project' },
+  }));
+  t.after(() => master.remove('gnew'));
+  const r = await boss.post('/master/clients/new', { name: 'G New', slug: 'gnew', manager_email: 'm@gnew.org', shared_google: '1' }, '/master/clients/new');
+  assert.equal(r.status, 303);
+  const f = boss.flash();
+  assert.equal(f.type, 'warning');
+  assert.match(f.text, /האתר של G New נוצר ונבנה עכשיו.*ההתחברות עם Google עוד לא תעבוד.*\(no project\)/);
+});

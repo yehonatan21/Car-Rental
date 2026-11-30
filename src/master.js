@@ -316,7 +316,61 @@ async function createClient(o, actorId) {
     slug: o.slug, name: o.name, manager_email: o.managerEmail, vercel_project: deployment.project, vercel_project_id: deployment.projectId,
     turso_db: database.name, created_by: actorId, provisioned: true,
   });
-  return { client, database, deployment, vars: Object.keys(vars) };
+  // Shared Google sign-in through the main site: that site must also agree to pass the sign-ins on to this one. The
+  // site exists by now, so a failure here is reported, not thrown: "copy Google settings" on its page does it again.
+  let googleRelay = null;
+  if (o.sharedGoogle && extraVars.GOOGLE_CLIENT_ID) {
+    try {
+      googleRelay = await allowGoogleRelay(await clientOrigins(client, { id: deployment.projectId }));
+    } catch (err) {
+      console.warn(`[master] allowing ${o.slug} on the Google sign-in site failed:`, err.message);
+      googleRelay = { error: err.message };
+    }
+  }
+  return { client, database, deployment, vars: Object.keys(vars), googleRelay };
+}
+
+/** The addresses a client's site answers on: the one saved here and its Vercel project's domains (as origins). */
+async function clientOrigins(client, project) {
+  const origins = new Set();
+  if (client.url) origins.add(new URL(client.url).origin);
+  for (const d of await provision.projectDomains(project.id, env(), fetchImpl)) origins.add(`https://${d}`);
+  return [...origins];
+}
+
+/**
+ * Lets the site the shared Google sign-in goes through (GOOGLE_RELAY_URL, the main site) pass sign-ins on to these
+ * origins: adds them to its GOOGLE_RELAY_ALLOWED and rebuilds it, so the change takes effect. Nothing to do when that
+ * site is this console, which trusts its own client list, or when they are all listed already.
+ * Returns { site, added } (added empty when nothing changed), or null when there is no other site.
+ */
+async function allowGoogleRelay(origins) {
+  const relay = sharedGoogleVars()?.GOOGLE_RELAY_URL;
+  if (!relay || relay === new URL(config.baseUrl).origin) return null;
+  const project = await provision.projectOfHost(new URL(relay).host, env(), fetchImpl);
+  if (!project) throw new Error(`לא נמצא ב־Vercel הפרויקט של ${relay}, שדרכו עוברת ההתחברות עם Google`);
+  const listed = (await provision.plainEnv(project.id, 'GOOGLE_RELAY_ALLOWED', env(), fetchImpl)).split(/[\s,]+/).filter(Boolean);
+  const added = origins.filter((o) => !listed.includes(o));
+  if (added.length) {
+    await provision.setEnv(project.id, { GOOGLE_RELAY_ALLOWED: [...listed, ...added].join(' ') }, env(), fetchImpl);
+    await provision.deploy(project, { repo: clientRepo(), branch: clientBranch() }, env(), fetchImpl);
+  }
+  return { site: relay, added };
+}
+
+/**
+ * Gives an existing client the console's Google sign-in (see sharedGoogleVars): its variables, the main site's
+ * permission to pass sign-ins on to it, and a rebuild. Returns false when the console has no Google sign-in, else
+ * { relay } (as allowGoogleRelay).
+ */
+async function shareGoogle(client) {
+  const vars = sharedGoogleVars();
+  if (!vars) return false;
+  const project = await projectOf(client);
+  await provision.setEnv(project.id, vars, env(), fetchImpl);
+  const relay = await allowGoogleRelay(await clientOrigins(client, project));
+  await provision.deploy(project, { repo: clientRepo(), branch: clientBranch() }, env(), fetchImpl);
+  return { relay };
 }
 
 /** The client's Vercel project (by id or name). */
@@ -440,7 +494,8 @@ async function checkConnections() {
 
 module.exports = {
   manageToken, masterSecret, providers, clientRepo, clientBranch, list, get, add, update, remove, normalizeUrl,
-  call, statusOf, statusAll, STATUS_CACHE_MS, discoverUrl, createClient, redeploy, installToken, shareMail, runAllJobs, deleteClient, checkConnections,
+  call, statusOf, statusAll, STATUS_CACHE_MS, discoverUrl, createClient, redeploy, installToken, shareMail, shareGoogle, allowGoogleRelay,
+  runAllJobs, deleteClient, checkConnections,
   rotateDatabaseKey, databaseName,
   sharedMailVars, sharedGoogleVars, InstanceError, INSTANCE_ERRORS,
 };

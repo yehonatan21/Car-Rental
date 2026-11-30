@@ -37,6 +37,7 @@ const LABELS = {
   'master.client_db_key': 'החלפת מפתח מסד הנתונים של אתר',
   'master.client_resume': 'אתר לקוח חזר לפעילות',
   'master.client_share_mail': 'הגדרות דואר הועתקו לאתר',
+  'master.client_share_google': 'הגדרות Google הועתקו לאתר',
   'master.client_suspend': 'אתר לקוח הושהה',
   'master.client_token': 'מפתח ניהול הוגדר',
   'master.client_unlist': 'לקוח הוסר מהרשימה',

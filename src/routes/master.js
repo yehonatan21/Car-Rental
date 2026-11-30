@@ -326,6 +326,8 @@ module.exports = ({ app, requireAdmin: requireSiteAdmin, requireRecentAuth, logo
   const SENSITIVE_CLIENT = {
     managers: [requireRecentAuth], 'users/:id/password': [mainOnly, requireRecentAuth],
     'rotate-db-key': [mainOnly, requireRecentAuth], delete: [mainOnly, requireRecentAuth],
+    // Sends the Google app's secret to the site and changes which sites the main site passes sign-ins on to.
+    'share-google': [requireRecentAuth],
   };
   const clientAction = (name, fn, ...middleware) => app.post(`/master/clients/:slug/${name}`, requireAdmin, ...(SENSITIVE_CLIENT[name] || []), ...middleware, withClient(async (req, res, c) => {
     try {
@@ -448,8 +450,8 @@ ${monitoringSection(req, clients, statuses, acc, own, ownDb)}`);
     ${g ? html`<label class="check"><input type="checkbox" name="shared_google" value="1" ${v.shared_google ? 'checked' : ''}>
       <span>התחברות עם Google (דרך כתובת החזרה של ${g.GOOGLE_RELAY_URL === new URL(config.baseUrl).origin ? 'האתר הזה'
         : html`<span dir="ltr">${g.GOOGLE_RELAY_URL}</span>`}, בלי שינוי ב־Google Cloud)</span></label>
-      ${g.GOOGLE_RELAY_URL === new URL(config.baseUrl).origin ? '' : html`<p class="muted small">אחרי היצירה יש להוסיף את כתובת האתר החדש
-        ל־<code dir="ltr">GOOGLE_RELAY_ALLOWED</code> של <span dir="ltr">${g.GOOGLE_RELAY_URL}</span> ב־Vercel, אחרת ההתחברות עם Google לא תעבור אליו.</p>`}` : ''}
+      ${g.GOOGLE_RELAY_URL === new URL(config.baseUrl).origin ? '' : html`<p class="muted small">האתר החדש יתווסף אוטומטית
+        ל־<code dir="ltr">GOOGLE_RELAY_ALLOWED</code> של <span dir="ltr">${g.GOOGLE_RELAY_URL}</span>, שייבנה מחדש.</p>`}` : ''}
     <button class="btn btn-primary btn-block" ${ready ? '' : raw('disabled')}>${icon('plus')} יצירת האתר</button>
     <p class="muted small">היצירה לוקחת כמה שניות, ובניית האתר עצמו עוד כ־1–2 דקות.</p>`, 'class="card"')}
 </div>`;
@@ -488,7 +490,10 @@ ${monitoringSection(req, clients, statuses, acc, own, ownDb)}`);
     }
     master.update(v.slug, { notes: [v.manager_first_name, v.manager_last_name].filter(Boolean).join(' ') ? `מנהל/ת: ${v.manager_first_name} ${v.manager_last_name}`.trim() : null });
     audit(req.user.id, 'master.client_create', null, null, `${v.slug}: ${result.database.name}, ${result.deployment.project}`);
-    res.flash('success', `האתר של ${v.name} נוצר ונבנה עכשיו (בדרך כלל 1–2 דקות). כשהוא יעלה, שלחו מכאן הזמנה למנהל/ת.`);
+    const created = `האתר של ${v.name} נוצר ונבנה עכשיו (בדרך כלל 1–2 דקות). כשהוא יעלה, שלחו מכאן הזמנה למנהל/ת.`;
+    if (result.googleRelay?.error) {
+      res.flash('warning', `${created} ההתחברות עם Google עוד לא תעבוד: האתר שדרכו היא עוברת לא עודכן (${result.googleRelay.error}). לחצו "העתקת הגדרות Google" בדף הלקוח.`);
+    } else res.flash('success', created);
     res.redirect(303, backTo(result.client));
   });
 
@@ -677,6 +682,7 @@ ${st.online && isMainAdmin(req.user) ? html`<section class="card" id="users">
   <div class="kv-inline">
     ${project && p.vercel ? postForm(req, backTo(c, '/redeploy'), html`<button class="btn btn-light btn-sm" data-confirm="לבנות מחדש את האתר של ${c.name} מהגרסה האחרונה?">${icon('wrench', 16)} בנייה מחדש (גרסה אחרונה)</button>`, 'class="inline"') : ''}
     ${project && p.vercel && p.turso && d?.storage?.kind === 'hosted' && isMainAdmin(req.user) ? postForm(req, backTo(c, '/rotate-db-key'), html`<button class="btn btn-light btn-sm" data-confirm="ליצור מפתח חדש למסד הנתונים של ${c.name}? המפתח הנוכחי יפסיק לעבוד מיד, והאתר לא יהיה זמין כדקה עד שייבנה מחדש עם המפתח החדש.">${icon('lock', 16)} החלפת מפתח מסד הנתונים</button>`, 'class="inline"') : ''}
+    ${project && p.vercel && master.sharedGoogleVars() ? postForm(req, backTo(c, '/share-google'), html`<button class="btn btn-light btn-sm" data-confirm="להגדיר באתר של ${c.name} את ההתחברות עם Google של מרכז הניהול, לאשר אותו באתר שדרכו עוברת ההתחברות, ולבנות את שניהם מחדש?">${icon('login', 16)} העתקת הגדרות Google</button>`, 'class="inline"') : ''}
     ${project && p.vercel && config.smtp ? postForm(req, backTo(c, '/share-mail'), html`<button class="btn btn-light btn-sm" data-confirm="להעתיק לאתר של ${c.name} את הגדרות הדואר של מרכז הניהול (SMTP), ולבנות אותו מחדש?">${icon('mail', 16)} העתקת הגדרות הדואר</button>`, 'class="inline"') : ''}
     ${isMainAdmin(req.user) ? html`<a class="btn btn-light btn-sm btn-danger-text" href="${backTo(c, '/delete')}">מחיקת הלקוח…</a>` : ''}
   </div>
@@ -873,6 +879,18 @@ ${r.users.map((u) => html`<tr>
     }
     audit(req.user.id, 'master.client_share_mail', null, null, c.slug);
     res.flash('success', `הגדרות הדואר של מרכז הניהול הועתקו לאתר של ${c.name}, והוא נבנה מחדש. המיילים יישלחו בעוד כ־1–2 דקות.`);
+    res.redirect(303, backTo(c));
+  });
+
+  clientAction('share-google', async (req, res, c) => {
+    const r = await master.shareGoogle(c);
+    if (!r) {
+      res.flash('warning', 'למרכז הניהול לא הוגדרה התחברות עם Google (GOOGLE_CLIENT_ID ו־GOOGLE_CLIENT_SECRET), ולכן אין הגדרות להעתיק.');
+      return res.redirect(303, backTo(c));
+    }
+    audit(req.user.id, 'master.client_share_google', null, null, `${c.slug}${r.relay?.added.length ? `: ${r.relay.added.join(' ')}` : ''}`);
+    res.flash('success', `ההתחברות עם Google הוגדרה באתר של ${c.name}, והוא נבנה מחדש${r.relay?.added.length
+      ? ` (וגם ${r.relay.site}, שאושר בו להעביר אליו את ההתחברות)` : ''}. היא תעבוד בעוד כ־1–2 דקות.`);
     res.redirect(303, backTo(c));
   });
 

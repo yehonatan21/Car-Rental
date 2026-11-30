@@ -125,8 +125,11 @@ If creating fails halfway (e.g. Vercel was down), run it again with the same id:
 
 **Google sign-in for a client:** with **shared Google sign-in** ticked, the client signs in through an address already
 registered with Google, so nothing changes in Google Cloud. That address is the console's own, unless the console itself
-signs in through the main site (`GOOGLE_RELAY_URL` on the console): then it is the main site's, and the new client's
-address must be added to the main site's `GOOGLE_RELAY_ALLOWED` in Vercel (the form says so). Without shared sign-in,
+signs in through the main site (`GOOGLE_RELAY_URL` on the console): then it is the main site's, and the console adds
+the new client's addresses to the main site's `GOOGLE_RELAY_ALLOWED` (a plain variable in Vercel) and rebuilds the main
+site, so the main site passes the sign-ins on. For a site that already exists (e.g. one added with **Add existing
+site**), **Copy Google settings** (העתקת הגדרות Google) on its page does all of it: the site's Google variables, the
+main site's list, and both rebuilt. Without shared sign-in,
 in Google Cloud Console → Credentials → your OAuth client, add the client's address as an Authorized JavaScript origin
 and `https://<address>/auth/google/callback` as an Authorized redirect URI. The client page shows the exact value.
 

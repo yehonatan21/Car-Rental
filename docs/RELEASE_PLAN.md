@@ -2,7 +2,9 @@
 
 *From the external code review of 19/11/2026, checked against the code at commit `c2cbcdc`.*
 
-Ship each release on its own: `main` → all client sites, then tag it (`v1.1`, …). Every item lists the files it
+Ship each release on its own: `main` → all client sites, then tag it (`v1.1.0`, …) and add it to
+[CHANGELOG.md](../CHANGELOG.md). Version numbers only go up: R4 and R5, not done when 2.2 and 2.3 shipped, take the next
+free numbers (2.4, 2.5, …) when they ship, whatever is written below. Every item lists the files it
 touches, what changes, and when it is done. An item is done only when its tests pass in **both** database modes
 (`npm test`, plus `SQLD_BIN=… npm test` for the hosted database) and lint is clean.
 

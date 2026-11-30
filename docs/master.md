@@ -123,9 +123,17 @@ valid for 7 days. Without e-mail, the link is shown so you can pass it on yourse
 
 If creating fails halfway (e.g. Vercel was down), run it again with the same id: what was already made is reused.
 
-**Google sign-in for a client:** in Google Cloud Console → Credentials → your OAuth client, add the client's address
-as an Authorized JavaScript origin and `https://<address>/auth/google/callback` as an Authorized redirect URI. The
-client page shows the exact value.
+**Google sign-in for a client:** with **shared Google sign-in** ticked, the client signs in through an address already
+registered with Google, so nothing changes in Google Cloud. That address is the console's own, unless the console itself
+signs in through the main site (`GOOGLE_RELAY_URL` on the console): then it is the main site's, and the new client's
+address must be added to the main site's `GOOGLE_RELAY_ALLOWED` in Vercel (the form says so). Without shared sign-in,
+in Google Cloud Console → Credentials → your OAuth client, add the client's address as an Authorized JavaScript origin
+and `https://<address>/auth/google/callback` as an Authorized redirect URI. The client page shows the exact value.
+
+**Google sign-in for the console:** either register the console's own `https://<console>/auth/google/callback` in the
+OAuth client, or sign in through the main site with no Google Cloud change: give the console the main site's
+`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, set `GOOGLE_RELAY_URL` to the main site's address, and add the console's
+address to the main site's `GOOGLE_RELAY_ALLOWED`.
 
 ## 4. Day to day
 

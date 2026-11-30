@@ -285,13 +285,16 @@ function sharedMailVars() {
   return vars;
 }
 
-/** The console's "Sign in with Google" app, to share with a client (its address must be added in Google Cloud). */
+/**
+ * The console's "Sign in with Google" app, to share with a client. GOOGLE_RELAY_URL: the client signs in through the
+ * callback address registered with Google, so nothing has to be added in Google Cloud Console for a new client. That is
+ * the console's own address, unless the console itself signs in through another site's (its own GOOGLE_RELAY_URL):
+ * then that site, which must also list the new client in its GOOGLE_RELAY_ALLOWED.
+ */
 function sharedGoogleVars() {
-  // GOOGLE_RELAY_URL: the client signs in through this site's callback address, which is already registered with
-  // Google, so nothing has to be added in Google Cloud Console for a new client.
-  return config.google.clientId && config.google.clientSecret
-    ? { GOOGLE_CLIENT_ID: config.google.clientId, GOOGLE_CLIENT_SECRET: config.google.clientSecret, GOOGLE_RELAY_URL: new URL(config.baseUrl).origin }
-    : null;
+  if (!config.google.clientId || !config.google.clientSecret) return null;
+  return { GOOGLE_CLIENT_ID: config.google.clientId, GOOGLE_CLIENT_SECRET: config.google.clientSecret,
+    GOOGLE_RELAY_URL: new URL(config.google.relayUrl || config.baseUrl).origin };
 }
 
 /**

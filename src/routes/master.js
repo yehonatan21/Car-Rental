@@ -446,7 +446,10 @@ ${monitoringSection(req, clients, statuses, acc, own, ownDb)}`);
       <span>שליחת המיילים של הלקוח מתיבת הדואר של מרכז הניהול (<span dir="ltr">${smtp.MAIL_FROM}</span>), בשם הלקוח</span></label>`
     : html`<p class="muted small">למרכז הניהול לא הוגדרה תיבת דואר, ולכן לאתר החדש לא יוגדרו מיילים. אפשר להוסיף אותם אחר כך בהגדרות הפרויקט שלו ב־Vercel.</p>`}
     ${g ? html`<label class="check"><input type="checkbox" name="shared_google" value="1" ${v.shared_google ? 'checked' : ''}>
-      <span>התחברות עם Google (דרך כתובת החזרה של האתר הזה, בלי שינוי ב־Google Cloud)</span></label>` : ''}
+      <span>התחברות עם Google (דרך כתובת החזרה של ${g.GOOGLE_RELAY_URL === new URL(config.baseUrl).origin ? 'האתר הזה'
+        : html`<span dir="ltr">${g.GOOGLE_RELAY_URL}</span>`}, בלי שינוי ב־Google Cloud)</span></label>
+      ${g.GOOGLE_RELAY_URL === new URL(config.baseUrl).origin ? '' : html`<p class="muted small">אחרי היצירה יש להוסיף את כתובת האתר החדש
+        ל־<code dir="ltr">GOOGLE_RELAY_ALLOWED</code> של <span dir="ltr">${g.GOOGLE_RELAY_URL}</span> ב־Vercel, אחרת ההתחברות עם Google לא תעבור אליו.</p>`}` : ''}
     <button class="btn btn-primary btn-block" ${ready ? '' : raw('disabled')}>${icon('plus')} יצירת האתר</button>
     <p class="muted small">היצירה לוקחת כמה שניות, ובניית האתר עצמו עוד כ־1–2 דקות.</p>`, 'class="card"')}
 </div>`;

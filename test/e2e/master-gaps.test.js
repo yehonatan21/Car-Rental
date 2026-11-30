@@ -246,3 +246,28 @@ test('monitoring: each site\'s own request times in the last 24 hours (95th perc
     patchStatus = null;
   }
 });
+
+test('shared Google sign-in for a new client: through the console\'s address, or the site the console itself signs in through', async (t) => {
+  const saved = { ...config.google };
+  t.after(() => Object.assign(config.google, saved));
+  Object.assign(config.google, { clientId: '', clientSecret: '', relayUrl: '' });
+  assert.equal(master.sharedGoogleVars(), null);
+  assert.doesNotMatch((await boss.get('/master/clients/new')).text, /name="shared_google"/);
+
+  // The console has its own registered address: clients sign in through it.
+  Object.assign(config.google, { clientId: 'cid', clientSecret: 'sec' });
+  const own = new URL(config.baseUrl).origin;
+  assert.deepEqual(master.sharedGoogleVars(), { GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'sec', GOOGLE_RELAY_URL: own });
+  let page = (await boss.get('/master/clients/new')).text;
+  assert.match(page, /name="shared_google"/);
+  assert.match(page, /דרך כתובת החזרה של האתר הזה/);
+  assert.doesNotMatch(page, /GOOGLE_RELAY_ALLOWED/);
+
+  // The console signs in through the main site's address: so do its new clients, and the form says the main site must
+  // allow them (it passes answers on only to the sites in its list).
+  config.google.relayUrl = 'https://main.example.org/some/path';
+  assert.equal(master.sharedGoogleVars().GOOGLE_RELAY_URL, 'https://main.example.org');
+  page = (await boss.get('/master/clients/new')).text;
+  assert.match(page, /דרך כתובת החזרה של <span dir="ltr">https:\/\/main\.example\.org<\/span>/);
+  assert.match(page, /GOOGLE_RELAY_ALLOWED<\/code> של <span dir="ltr">https:\/\/main\.example\.org<\/span>/);
+});

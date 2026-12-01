@@ -149,11 +149,16 @@ test('Vercel entry point: a database that cannot be reached gives an explained 5
     });
     const first = await get();
     assert.equal(first.status, 503);
-    assert.match(first.body, /TURSO_DATABASE_URL/);
-    assert.match(first.body, /Connection refused/, 'the real reason is shown');
-    assert.doesNotMatch(first.body, /eyJzZWNyZXQi/, 'no token on the page');
+    assert.match(first.body, /השירות אינו זמין כרגע/);
+    assert.match(first.body, /\[startup\]/, 'managers are told where the reason is');
+    // Nothing a visitor could learn the setup from: not the reason, not the database's address, not a variable name.
+    assert.doesNotMatch(first.body, /TURSO|Connection refused|127\.0\.0\.1|eyJ/);
     assert.equal((await get()).status, 503, 'still serving (retries startup), not crashed');
+    // The reason and the fix are in the deployment's logs, without the token.
     assert.match(stderr, /\[startup\] The app failed to start/);
+    assert.match(stderr, /\[startup\] How to fix it: Cannot connect to the database \(Turso\)\. .*TURSO_DATABASE_URL/);
+    assert.match(stderr, /\[startup\] Reason: .*Connection refused/);
+    assert.doesNotMatch(stderr.split('\n').filter((l) => l.startsWith('[startup] Reason')).join('\n'), /eyJzZWNyZXQi/, 'no token in the reason line');
   } finally {
     child.kill();
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -188,43 +193,40 @@ test('addresses pasted without https:// / libsql:// or in quotes still work; a b
     { cwd: root, env: { PATH: process.env.PATH, TURSO_DATABASE_URL: "'car-rental-x.turso.io'", TURSO_AUTH_TOKEN: ' "Bearer abc.def" ' }, encoding: 'utf8' }));
   assert.deepEqual(db, { url: 'libsql://car-rental-x.turso.io', authToken: 'abc.def', from: 'TURSO_DATABASE_URL' }, 'never taken as a local file name');
 
-  // On Vercel the entry point explains it instead of a bare "Invalid URL".
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-url-'));
-  const out = execFileSync(process.execPath, ['--no-warnings', '-e', `
-    const http = require('node:http');
-    const s = http.createServer(require('./api/index.js')).listen(0, '127.0.0.1', () => {
-      http.get({ host: '127.0.0.1', port: s.address().port, path: '/' }, (res) => {
-        let b = ''; res.on('data', (c) => { b += c; }); res.on('end', () => { console.log(res.statusCode + ' ' + b); process.exit(0); });
-      });
-    });`], { cwd: root, env: { PATH: process.env.PATH, VERCEL: '1', NODE_ENV: 'production', TMPDIR: tmp, BASE_URL: 'https://' }, encoding: 'utf8' });
-  fs.rmSync(tmp, { recursive: true, force: true });
-  assert.match(out, /^503 /);
-  assert.match(out, /הערך של BASE_URL אינו כתובת תקינה/);
-  assert.match(out, /BASE_URL is not a valid address: &quot;https:\/\/&quot;/);
+  // On Vercel the entry point explains it in the logs instead of a bare "Invalid URL"; the page only says it's down.
+  const { page, log } = vercelGet({ BASE_URL: 'https://' }, '/');
+  assert.match(page, /^503 /);
+  assert.doesNotMatch(page, /BASE_URL/);
+  assert.match(log, /הערך של BASE_URL אינו כתובת תקינה/);
+  assert.match(log, /\[startup\] Reason: BASE_URL is not a valid address: "https:\/\/"/);
 });
 
-/** GET / through the Vercel entry point in a child process with the given environment: "<status> <body>". */
-function vercelGet(env) {
+/**
+ * GET a path through the Vercel entry point in a child process with the given environment: { page: "<status> <body>",
+ * log: what it wrote to stderr }.
+ */
+function vercelGet(env, path_ = '/login') {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-get-'));
   try {
-    return execFileSync(process.execPath, ['--no-warnings', '-e', `
+    const r = require('node:child_process').spawnSync(process.execPath, ['--no-warnings', '-e', `
       const http = require('node:http');
       const s = http.createServer(require('./api/index.js')).listen(0, '127.0.0.1', () => {
-        http.get({ host: '127.0.0.1', port: s.address().port, path: '/login', headers: { 'x-forwarded-proto': 'https' } }, (res) => {
+        http.get({ host: '127.0.0.1', port: s.address().port, path: ${JSON.stringify(path_)}, headers: { 'x-forwarded-proto': 'https' } }, (res) => {
           let b = ''; res.on('data', (c) => { b += c; }); res.on('end', () => { console.log(res.statusCode + ' ' + b); process.exit(0); });
         });
       });`], { cwd: root, env: { PATH: process.env.PATH, VERCEL: '1', NODE_ENV: 'production', TMPDIR: tmp, ...env }, encoding: 'utf8' });
+    return { page: r.stdout, log: r.stderr };
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 }
 
 test('Vercel without a hosted database: a clear stop page instead of data that silently disappears', () => {
-  const out = vercelGet({ VERCEL_ENV: 'production' });
+  const { page: out, log } = vercelGet({ VERCEL_ENV: 'production' });
   assert.match(out, /^503 /);
-  assert.match(out, /לא מחובר מסד נתונים לפריסה הזו/);
-  assert.match(out, /No database is connected to this production deployment/);
-  const demo = vercelGet({ ALLOW_TEMPORARY_DATA: 'true' });
+  assert.match(log, /לא מחובר מסד נתונים לפריסה הזו/);
+  assert.match(log, /No database is connected to this production deployment/);
+  const demo = vercelGet({ ALLOW_TEMPORARY_DATA: 'true' }).page;
   assert.match(demo, /^200 [\s\S]*סביבת הדגמה/m, 'a throwaway demo only on purpose');
   assert.match(demo, /^\[db\] temporary database file/m, 'and the log says so');
 });

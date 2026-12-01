@@ -169,7 +169,7 @@ test('a client\'s details: checked, then saved (a changed project or manager cle
   assert.equal(c.turso_db, 'db-down');
 });
 
-test('console admins: checked; an existing account gets the rights; a new one gets a link to choose a password', async () => {
+test('console admins: checked; an existing account gets the rights; a new one gets a link to choose a password', async (t) => {
   await boss.post('/master/admins', { email: 'x', first_name: '' }, '/master/admins');
   assert.equal(flash(), 'יש למלא שם פרטי וכתובת דואר אלקטרוני תקינה');
 
@@ -179,11 +179,26 @@ test('console admins: checked; an existing account gets the rights; a new one ge
   assert.match(flash(), /עכשיו מנהל\/ת המרכז/);
   assert.equal(db.prepare('SELECT role FROM users WHERE id = ?').get(existing.id).role, 'admin');
 
-  await boss.post('/master/admins', { email: 'fresh@gaps.test', first_name: 'חדש', last_name: 'מנהל' }, '/master/admins');
-  const text = flash();
-  assert.match(text, /לא הוגדר שרת דואר/);
-  const token = /token=([^\s&]+)/.exec(text)[1];
+  // No mail server: the link to pass on is shown on the page itself, never in the message cookie, never cached.
+  const r = await boss.post('/master/admins', { email: 'fresh@gaps.test', first_name: 'חדש', last_name: 'מנהל' }, '/master/admins');
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  assert.match(r.text, /fresh@gaps\.test נוסף\/ה, אבל לא הוגדר שרת דואר/);
+  assert.match(r.text, /fresh@gaps\.test/, 'and the page lists the new admin');
+  assert.equal(boss.flash(), null);
+  assert.doesNotMatch(r.headers.get('set-cookie') || '', /token/);
+  const token = /password\/reset\?token=([^\s&<"]+)/.exec(r.text)[1];
   assert.ok(auth.checkPasswordReset(decodeURIComponent(token)), 'the link works');
+
+  // With a mail server that takes it: only a message, and back to the list.
+  const saved = config.smtp;
+  config.smtp = { host: 'smtp.example.org' };
+  t.after(() => { config.smtp = saved; });
+  t.mock.method(require('../../src/mail'), 'invitation', async () => true);
+  const sent = await boss.post('/master/admins', { email: 'mailed@gaps.test', first_name: 'במייל' }, '/master/admins');
+  assert.equal(sent.status, 303);
+  assert.equal(sent.location, '/master/admins');
+  assert.equal(flash(), 'נשלח אל mailed@gaps.test מייל עם קישור לבחירת סיסמה.');
 });
 
 test('the main admin removes another console admin\'s passkeys (after a lost phone)', async () => {

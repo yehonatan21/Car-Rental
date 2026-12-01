@@ -437,8 +437,9 @@ test('creating a client when Vercel fails: a clear message, and trying again reu
 
 test('the console\'s own admins, and checking the connections', async () => {
   let r = await boss.post('/master/admins', { email: 'partner@master.test', first_name: 'שותף' }, '/master/admins');
-  assert.equal(r.status, 303);
-  assert.match(boss.flash().text, /password\/reset\?token=/);
+  assert.equal(r.status, 200, 'no mail: the link is shown on the page');
+  assert.match(r.text, /password\/reset\?token=/);
+  assert.equal(boss.flash(), null, 'not carried in a cookie');
   const partner = db.prepare('SELECT * FROM users WHERE email = ?').get('partner@master.test');
   assert.equal(partner.role, 'admin');
   await boss.post(`/master/admins/${db.prepare("SELECT id FROM users WHERE email = 'boss@master.test'").get().id}/remove`, {}, '/master/admins');

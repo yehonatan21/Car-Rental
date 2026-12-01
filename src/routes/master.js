@@ -979,12 +979,14 @@ ${r.users.map((u) => html`<tr>
   });
 
   // ---------- The console's own admins ----------
-  app.get('/master/admins', requireAdmin, dedicatedOnly, (req, res) => {
+  /** The console admins page; `notice` (optional) is shown above the list, e.g. a password link to pass on. */
+  function adminsPage(req, notice = '') {
     const admins = db.prepare("SELECT * FROM users WHERE role = 'admin' AND status = 'active' ORDER BY id").all();
     const main = mainAdminEmail();
-    res.page('מנהלי המרכז', html`
+    return html`
 <div class="narrow">
   ${pageHead('מנהלי מרכז הניהול', { iconName: 'shield', sub: 'מי שמנהל את כל הלקוחות. מנהלי כל לקוח מנוהלים בדף הלקוח.' })}
+  ${notice}
   <section class="card">
     <ul class="plain">${admins.map((a) => html`<li><b>${fullName(a)}</b> <span class="muted" dir="ltr">${a.email}</span>
       ${a.email === main ? badge('admin', 'מנהל/ת ראשי/ת (ADMIN_EMAIL)') : ''}
@@ -1010,8 +1012,10 @@ ${r.users.map((u) => html`<tr>
     </div>
     <button class="btn btn-primary">הוספה ושליחת הזמנה</button>
     <p class="muted small">מנהל/ת המרכז יכול/ה לראות ולנהל את כל הלקוחות, מחיקת לקוח, החלפת מפתח מסד נתונים וסיסמאות: רק המנהל/ת הראשי/ת.</p>`, 'class="card"')}
-</div>`);
-  });
+</div>`;
+  }
+
+  app.get('/master/admins', requireAdmin, dedicatedOnly, (req, res) => res.page('מנהלי המרכז', adminsPage(req)));
 
   app.post('/master/admins', requireAdmin, dedicatedOnly, requireRecentAuth, async (req, res) => {
     const email = String(req.body.email || '').trim().toLowerCase();
@@ -1040,11 +1044,17 @@ ${r.users.map((u) => html`<tr>
     }
     const token = auth.createPasswordReset(u.id, auth.INVITE_TTL_MS);
     const sent = await mail.invitation(u, token, fullName(req.user)) && Boolean(config.smtp);
-    if (sent) auth.markResetDelivered(token);
-    res.flash(sent ? 'success' : 'warning', sent ? `נשלח אל ${email} מייל עם קישור לבחירת סיסמה.`
-      : `${email} נוסף/ה, אבל ${config.smtp ? 'שליחת המייל נכשלה' : 'לא הוגדר שרת דואר'}. העבירו את הקישור לבחירת סיסמה (תקף ל־7 ימים): `
-        + `${config.baseUrl}/password/reset?token=${encodeURIComponent(token)}`);
-    res.redirect(303, '/master/admins');
+    if (sent) {
+      auth.markResetDelivered(token);
+      res.flash('success', `נשלח אל ${email} מייל עם קישור לבחירת סיסמה.`);
+      return res.redirect(303, '/master/admins');
+    }
+    // No e-mail reached them: the link to pass on is shown on this page only, never put in a cookie (as a message
+    // carried to the next page would be) or kept by the browser's cache.
+    const link = `${config.baseUrl}/password/reset?token=${encodeURIComponent(token)}`;
+    res.set('Cache-Control', 'no-store').page('מנהלי המרכז', adminsPage(req, html`<div class="flash flash-warning" role="status">
+      ${email} נוסף/ה, אבל ${config.smtp ? 'שליחת המייל נכשלה' : 'לא הוגדר שרת דואר'}. העבירו את הקישור לבחירת סיסמה (תקף ל־7 ימים,
+      מוצג רק כאן): <code dir="ltr" class="break">${link}</code></div>`));
   });
 
   // After a lost device: the main admin removes another console admin's passkeys (they then add a new one).

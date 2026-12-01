@@ -4,6 +4,19 @@ What changed in each release of the car rental app (every client site and the ma
 Releases follow the numbers in [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md); each one is tagged `vX.Y.Z` on `main`,
 which deploys every site at once.
 
+## Unreleased
+
+### Security
+- The page shown when a site can't start no longer shows the reason (it could name the database host or the site's
+  variables); the reason and how to fix it are in the deployment's logs.
+- The console connects to a client site only at the addresses it checked are public, so a host name that answers
+  differently the second time can't send the management token to an internal address.
+- A new console admin's password link, when no e-mail can be sent, is shown on the page only, not carried in a cookie.
+
+### Changed
+- `npm start` deployments: an exception nobody catches is logged and recorded, then the server exits so its
+  supervisor starts a clean one, instead of running on in an unknown state. Vercel is not affected.
+
 ## 2.3.0 (30/11/2026)
 
 Everything since 2.2: the pre-release review (100% test coverage, the bottlenecks it found), security and

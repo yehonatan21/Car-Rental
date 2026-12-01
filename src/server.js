@@ -412,10 +412,18 @@ async function start({ port = config.port, host, jobs = true } = {}) {
 module.exports = { app, start, BookingError };
 
 if (require.main === module) {
-  // A stray error from a background task (for example a mail server dropping the connection mid-send) must not
-  // take the whole site down: log it loudly and keep serving. Requests have their own error handler above.
-  process.on('uncaughtException', (err) => { console.error('[error] Unexpected error; the server keeps running:', err); require('./errors').record(err, { where: 'background' }); });
+  // Requests have their own error handler above; these catch what escapes everything else.
+  // A promise rejected without a handler (for example a mail server dropping the connection mid-send) stopped one
+  // piece of async work and left nothing half-done: log it and keep serving.
   process.on('unhandledRejection', (err) => { console.error('[error] Unhandled rejection; the server keeps running:', err); require('./errors').record(err, { where: 'background' }); });
+  // An exception nobody caught can leave the process half-way through anything (a lock held, a state half-updated), and
+  // Node's advice is not to go on: log and record it, then exit with an error, so the process supervisor (Docker,
+  // systemd, pm2) starts a clean one. Vercel doesn't run this file (api/index.js), so it is not affected.
+  process.on('uncaughtException', (err) => {
+    console.error('[error] Unexpected error; stopping so the server starts again clean:', err);
+    try { require('./errors').record(err, { where: 'background' }); } catch { /* the database may be what failed */ }
+    process.exit(1);
+  });
   start().catch((err) => {
     console.error(err);
     process.exit(1);

@@ -139,7 +139,7 @@ function isPrivateAddress(ip) {
  * internal address would otherwise still reach inside). Skipped outside production for local test sites.
  */
 async function assertPublicDestination(url) {
-  if (!config.production) return;
+  if (!config.production) return null;
   const { hostname } = new URL(url);
   let addresses;
   try {
@@ -150,6 +150,36 @@ async function assertPublicDestination(url) {
   if (!addresses.length || addresses.some((a) => isPrivateAddress(a.address))) {
     throw new InstanceError('unsafe_url', 'כתובת האתר מפנה לרשת פנימית, ולכן מפתח הניהול לא נשלח אליה.');
   }
+  return addresses;
+}
+
+/**
+ * A fetch() that connects only to these already-checked addresses. The host name is not looked up a second time, so a
+ * name that answers with a public address for the check and an internal one for the connection (DNS rebinding) can't
+ * send the management token inside. HTTPS still checks the site's certificate against its host name. Gives back only
+ * what call() reads: status, ok and text(). Redirects are never followed.
+ */
+function pinnedFetch(addresses, tls = {}) {
+  const family = (a) => a.family || (require('node:net').isIPv6(a.address) ? 6 : 4);
+  const lookup = (host, opts, cb) => (opts?.all
+    ? cb(null, addresses.map((a) => ({ address: a.address, family: family(a) })))
+    : cb(null, addresses[0].address, family(addresses[0])));
+  return (url, init = {}) => new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const req = require(u.protocol === 'https:' ? 'node:https' : 'node:http').request(u, {
+      method: init.method || 'GET', headers: init.headers, signal: init.signal, lookup, ...tls,
+    }, (res) => {
+      const parts = [];
+      res.on('data', (c) => parts.push(c));
+      res.on('error', reject);
+      res.on('end', () => {
+        const body = Buffer.concat(parts).toString('utf8');
+        resolve({ status: res.statusCode, ok: res.statusCode >= 200 && res.statusCode < 300, text: async () => body });
+      });
+    });
+    req.on('error', reject);
+    req.end(init.body);
+  });
 }
 
 // ---------- Talking to an instance ----------
@@ -173,10 +203,12 @@ async function call(client, method, path, body, { timeoutMs = 8000 } = {}) {
   if (method !== 'GET') statusCache.delete(client.slug);
   if (!client.url) throw new InstanceError('no_url', INSTANCE_ERRORS.no_url);
   if (normalizeUrl(client.url) !== client.url) throw new InstanceError('unsafe_url', 'כתובת האתר אינה כתובת ציבורית תקינה (https), ולכן מפתח הניהול לא נשלח אליה.');
-  await assertPublicDestination(client.url);
+  // In production: connect to the very addresses that were checked, never to what a second lookup says.
+  const checked = await assertPublicDestination(client.url);
+  const send = checked ? pinnedFetch(checked) : fetchImpl;
   let res;
   try {
-    res = await fetchImpl(client.url + path, {
+    res = await send(client.url + path, {
       method,
       headers: { authorization: `Bearer ${manageToken(client.slug)}`, accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
@@ -497,5 +529,5 @@ module.exports = {
   call, statusOf, statusAll, STATUS_CACHE_MS, discoverUrl, createClient, redeploy, installToken, shareMail, shareGoogle, allowGoogleRelay,
   runAllJobs, deleteClient, checkConnections,
   rotateDatabaseKey, databaseName,
-  sharedMailVars, sharedGoogleVars, InstanceError, INSTANCE_ERRORS,
+  sharedMailVars, sharedGoogleVars, InstanceError, INSTANCE_ERRORS, pinnedFetch,
 };

@@ -1,5 +1,6 @@
 'use strict';
-// The real server process (npm start) survives a stray asynchronous error instead of exiting.
+// The real server process (npm start): a promise rejected with no handler is logged and survived; an exception nobody
+// catches is logged and the process exits for its supervisor to restart it (test/e2e/startup.test.js).
 require('../helpers');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -9,12 +10,12 @@ const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
 
-test('an unexpected async error is logged and the server keeps answering', async () => {
+test('a lost promise is logged and the server keeps answering; a late exception stops it with an error', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'crash-'));
   const boom = path.join(tmp, 'boom.js');
   // Thrown outside any request, after the server is up, like a late socket error from a library.
-  fs.writeFileSync(boom, "setTimeout(() => { throw new Error('late socket error'); }, 300);\n"
-    + "setTimeout(() => Promise.reject(new Error('lost promise')), 400);\n");
+  fs.writeFileSync(boom, "setTimeout(() => Promise.reject(new Error('lost promise')), 300);\n"
+    + "setTimeout(() => { throw new Error('late socket error'); }, 1500);\n");
   const child = spawn(process.execPath, ['--no-warnings', '-r', boom, 'src/server.js'], {
     cwd: path.join(__dirname, '..', '..'),
     env: { PATH: process.env.PATH, PORT: '0', HTTPS: 'false', DATA_DIR: path.join(tmp, 'data') },
@@ -33,8 +34,11 @@ test('an unexpected async error is logged and the server keeps answering', async
       http.get(`http://127.0.0.1:${port}/healthz`, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject);
     });
     assert.equal(status, 200);
-    assert.match(out, /\[error\] Unexpected error; the server keeps running:[\s\S]*late socket error/);
     assert.match(out, /\[error\] Unhandled rejection; the server keeps running:[\s\S]*lost promise/);
+    // Then a late exception from a library: it is logged and the process stops with an error, to start again clean.
+    const code = child.exitCode ?? await new Promise((resolve) => child.once('exit', resolve));
+    assert.equal(code, 1);
+    assert.match(out, /\[error\] Unexpected error; stopping so the server starts again clean:[\s\S]*late socket error/);
   } finally {
     child.kill();
     fs.rmSync(tmp, { recursive: true, force: true });

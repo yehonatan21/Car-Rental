@@ -38,10 +38,75 @@ test('production: a site whose name resolves to an internal address never gets t
   dns.promises.lookup.mock.restore();
   assert.equal(fetch.mock.callCount(), 0, 'nothing was sent');
 
-  // Public addresses only (v4 and v6): the call goes out.
-  t.mock.method(dns.promises, 'lookup', async () => [{ address: '93.184.216.34' }, { address: '2606:2800:220:1::1' }, { address: '172.32.0.1' }]);
+  // Public addresses only (v4 and v6): the call goes out, to exactly those addresses. A second lookup that would now
+  // answer with an internal address (DNS rebinding) is never made: the connection uses the checked ones.
+  const checked = [{ address: '93.184.216.34' }, { address: '2606:2800:220:1::1' }, { address: '172.32.0.1' }];
+  t.mock.method(dns.promises, 'lookup', async () => checked);
+  const rebound = t.mock.method(dns, 'lookup', (host, opts, cb) => cb(null, '10.0.0.1', 4));
+  const https = require('node:https');
+  const { PassThrough } = require('node:stream');
+  const { EventEmitter } = require('node:events');
+  const sent = [];
+  t.mock.method(https, 'request', (url, opts, onResponse) => {
+    const req = new EventEmitter();
+    req.end = () => opts.lookup(url.hostname, { all: true }, (err, all) => opts.lookup(url.hostname, {}, (e, one, family) => {
+      sent.push({ url: String(url), auth: opts.headers.authorization, all, one, family });
+      const res = new PassThrough();
+      res.statusCode = 200;
+      onResponse(res);
+      res.end(JSON.stringify(STATUS));
+    }));
+    return req;
+  });
   assert.deepEqual(await master.call(client, 'GET', '/api/manage/status'), STATUS);
-  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].url, 'https://site.example.com/api/manage/status');
+  assert.match(sent[0].auth, /^Bearer /);
+  assert.deepEqual(sent[0].all.map((a) => a.address), checked.map((a) => a.address), 'connects to the checked addresses');
+  assert.deepEqual([sent[0].one, sent[0].family], ['93.184.216.34', 4]);
+  assert.deepEqual(sent[0].all.map((a) => a.family), [4, 6, 4]);
+  assert.equal(rebound.mock.callCount(), 0, 'the name is not looked up again');
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('the pinned connection: reaches the checked address with no lookup, checks the certificate against the name, never follows a redirect', async (t) => {
+  const https = require('node:https');
+  const pems = await require('selfsigned').generate([{ name: 'commonName', value: 'site.example.test' }], {
+    days: 1, keySize: 2048, extensions: [{ name: 'subjectAltName', altNames: [{ type: 2, value: 'site.example.test' }] }],
+  });
+  const seen = [];
+  const server = https.createServer({ key: pems.private, cert: pems.cert }, (req, res) => {
+    seen.push({ host: req.headers.host, method: req.method, body: '' });
+    req.on('data', (c) => { seen.at(-1).body += c; });
+    req.on('end', () => {
+      if (req.url === '/moved') { res.writeHead(302, { location: 'https://elsewhere.example.test/' }); return res.end(); }
+      if (req.url === '/slow') return; // never answers
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end('{"ok":true}');
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const base = `https://site.example.test:${server.address().port}`;
+  // site.example.test is in no DNS: only the pinned address can reach the server.
+  const send = master.pinnedFetch([{ address: '127.0.0.1' }], { ca: pems.cert });
+  const r = await send(`${base}/x`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"a":1}' });
+  assert.equal(r.status, 200);
+  assert.equal(r.ok, true);
+  assert.equal(await r.text(), '{"ok":true}');
+  assert.deepEqual(seen[0], { host: `site.example.test:${server.address().port}`, method: 'POST', body: '{"a":1}' });
+
+  const moved = await send(`${base}/moved`);
+  assert.equal(moved.status, 302, 'the redirect comes back, it is not followed');
+  assert.equal(moved.ok, false);
+
+  // A certificate for another name, or one nobody vouches for: refused.
+  await assert.rejects(master.pinnedFetch([{ address: '127.0.0.1' }], { ca: pems.cert })(`https://other.example.test:${server.address().port}/x`),
+    /altnames|certificate|Hostname/i);
+  await assert.rejects(master.pinnedFetch([{ address: '127.0.0.1' }])(`${base}/x`), /self.signed|certificate/i);
+
+  // The time limit still applies.
+  await assert.rejects(send(`${base}/slow`, { signal: AbortSignal.timeout(200) }), (e) => ['AbortError', 'TimeoutError'].includes(e.name));
 });
 
 test('a site with no known project is looked for at its usual *.vercel.app address', async (t) => {

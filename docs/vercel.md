@@ -103,8 +103,9 @@ settings.
 - **E-mail:** without `SMTP_*` nothing is sent. The site then hides "sign in with a code" and "forgot password"
   (they could never arrive), and an admin's "send reset link" shows the link on screen to pass on instead.
 - **Time zone:** Vercel's servers run on UTC; the app always uses Israel time (`APP_TIMEZONE` changes it).
-- If the app cannot start (usually a wrong `TURSO_*` value), every page shows "השירות אינו זמין כרגע" with the reason,
-  instead of Vercel's bare 500 error. The deployment's **Logs** show the same reason.
+- If the app cannot start (usually a wrong `TURSO_*` value), every page shows "השירות אינו זמין כרגע" instead of
+  Vercel's bare 500 error. The reason and how to fix it are only in the deployment's **Logs** (the `[startup]` lines):
+  the page itself names nothing a visitor could learn the setup from.
 
 ## Scheduled jobs on Vercel
 Pickup/return reminders, license-expiry checks and closing finished bookings run:

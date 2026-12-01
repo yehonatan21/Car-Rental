@@ -35,16 +35,31 @@ function runServer(env, until) {
   });
 }
 
-test('node src/server.js: prints where it runs, starts the jobs, survives a stray error, stops on SIGTERM', async () => {
+test('node src/server.js: prints where it runs, starts the jobs, survives an unhandled rejection, stops on SIGTERM', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'car-start-'));
   try {
-    const { out, code } = await runServer(baseEnv(dir, { PORT: '0', FAULTS: '1' }), /STILL RUNNING/);
+    const { out, code } = await runServer(baseEnv(dir, { PORT: '0', FAULTS: 'rejection' }), /STILL RUNNING/);
     assert.equal(code, 0);
     assert.match(out, /is running\n {2}Local: {6}http:\/\/localhost:\d+/);
     assert.match(out, /Public URL: /);
     assert.match(out, /\[mail\] No SMTP_HOST set/);
     assert.match(out, /\[error\] Unhandled rejection; the server keeps running: Error: stray rejection/);
-    assert.match(out, /\[error\] Unexpected error; the server keeps running: Error: stray error/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('node src/server.js: an exception nobody catches is logged and recorded, and the server exits to start again clean', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'car-crash-'));
+  try {
+    const { out, code } = await runServer(baseEnv(dir, { PORT: '0', FAULTS: 'error' }), null);
+    assert.equal(code, 1, 'exits with an error, so a supervisor restarts it');
+    assert.match(out, /\[error\] Unexpected error; stopping so the server starts again clean: Error: stray error/);
+    const { DatabaseSync } = require('node:sqlite');
+    const file = new DatabaseSync(path.join(dir, 'app.db'));
+    const row = file.prepare("SELECT message, where_ FROM error_log WHERE message LIKE '%stray error%'").get();
+    file.close();
+    assert.ok(row, 'recorded for the error list');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

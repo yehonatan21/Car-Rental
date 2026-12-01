@@ -197,7 +197,7 @@ function monitoringSection(req, clients, statuses, acc, own, ownDb) {
     <section class="card mon-card">
       <h3 class="section-title">${icon('clock')} משימות מתוזמנות</h3>
       <p>${levelDot(jobsLevel, jobsLevel === 'ok' ? 'רצות כל 10 דקות' : 'לא רצו לאחרונה בכל האתרים')}</p>
-      ${jobsLevel === 'ok' ? '' : html`<p class="muted small">תזכורות והתראות יוצאות באיחור. בדקו שהתזמון ב־GitHub מוגדר (CONSOLE_URL ו־CONSOLE_CRON_SECRET) ורץ: Actions ← Scheduled jobs.</p>`}
+      ${jobsLevel === 'ok' ? '' : html`<p class="muted small">תזכורות והתראות יוצאות באיחור. בדקו ב־cron-job.org שהמשימה פעילה ושהכותרת Authorization שלה היא Bearer עם ה־CRON_SECRET של מרכז הניהול.</p>`}
       <dl class="dl">${online.map((x, i) => {
     const j = checks[i].find((k) => k.key === 'jobs');
     return html`<dt>${x.c.name}</dt><dd>${j ? levelDot(j.level, j.text === 'אף פעם' ? 'אף פעם' : j.text === '0 דק׳' ? 'עכשיו' : `לפני ${j.text}`) : '—'}</dd>`;

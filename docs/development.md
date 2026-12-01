@@ -61,7 +61,7 @@ npm run tunnel                                 # בחלון נוסף, כשהאפ
 
 `.github/workflows/ci-cd.yml` מריץ ב־push ל־`main`/`dev` וב־Pull Request: ESLint, כל הבדיקות על Node 22 ו־24 (עם סף
 כיסוי), כל הבדיקות מול libSQL, ובדיקת המקביליות. הפריסה עצמה היא של Vercel, ולא מתבצעת מכאן.
-`.github/workflows/jobs.yml` הוא התזמון של התזכורות (כל 10 דקות).
+התזמון של התזכורות (כל 10 דקות) הוא משימה ב־cron-job.org שקוראת ל־`/internal/cron` של מרכז הניהול.
 
 ## מבנה הקוד
 

@@ -92,14 +92,14 @@ app.get('/healthz', (req, res) => {
 
 // Scheduled jobs (reminders, license expiry, closing finished bookings, retrying failed e-mails). A normal server runs
 // them on a timer (start() → startJobs). On Vercel code only runs during requests, so there:
-//   - a GitHub Actions schedule calls the console's /internal/cron every 10 minutes
-//     (.github/workflows/jobs.yml), and the console runs the jobs of every client site (master.runAllJobs);
+//   - a cron-job.org job calls the console's /internal/cron every 10 minutes (with "Authorization: Bearer <CRON_SECRET>"),
+//     and the console runs the jobs of every client site (master.runAllJobs);
 //   - Vercel Cron also calls /internal/cron once a day (vercel.json), as a backup;
 //   - a visit starts them only when no scheduled run happened for 30 minutes (the schedule is broken); they finish
 //     after the page is sent (waitUntil), so the visitor does not wait for them.
 /**
  * HEALTHCHECK_URL (e.g. a healthchecks.io check): the console checks in after each scheduled run, so a schedule that
- * stopped (GitHub turns schedules off after 60 days without activity) is noticed by someone outside. A run where a site
+ * stopped (e.g. cron-job.org disabled the job after repeated failures) is noticed by someone outside. A run where a site
  * did not answer reports "fail" with the sites' names. Never delays or breaks the run by more than 5 seconds.
  */
 async function heartbeat(sites = []) {

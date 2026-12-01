@@ -9,7 +9,7 @@
 | `BASE_URL` | הכתובת הציבורית, לקישורים במיילים, למשל `https://car.example.org`. ב־Vercel נקבעת לבד |
 | `TURSO_DATABASE_URL` / `LIBSQL_URL`, `TURSO_AUTH_TOKEN` / `LIBSQL_AUTH_TOKEN` | מסד הנתונים המתארח. **חובה ב־Vercel**, אחרת הנתונים לא נשמרים |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | המנהל הראשון, נוצר בהפעלה אם אינו קיים (הסיסמה אינה חובה) |
-| `CRON_SECRET` | המפתח של `/internal/cron` (התזכורות). במרכז הניהול: אותו ערך כמו `CONSOLE_CRON_SECRET` ב־GitHub |
+| `CRON_SECRET` | המפתח של `/internal/cron` (התזכורות). במרכז הניהול: אותו ערך כמו בכותרת `Authorization: Bearer …` של המשימה ב־cron-job.org |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `MAIL_FROM_NAME` | שליחת מיילים ([email-setup.md](email-setup.md)). מרכז הניהול מעתיק את שלו לאתרים שאין להם |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | התחברות עם Google (להלן) |
 | `GOOGLE_RELAY_URL` / `GOOGLE_RELAY_ALLOWED` | התחברות עם Google דרך כתובת החזרה של אתר אחר / האתרים שמותר להעביר אליהם |

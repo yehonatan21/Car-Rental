@@ -38,9 +38,12 @@ test('S-03: signing in to an unknown address takes as long as a wrong password',
     return Number(process.hrtime.bigint() - t) / 1e6;
   };
   const known = []; const unknown = [];
-  for (let i = 0; i < 4; i++) { known.push(await time('known@h3.test')); unknown.push(await time(`ghost${i}@h3.test`)); }
-  const median = (a) => a.sort((x, y) => x - y)[2];
-  assert.ok(median(unknown) > median(known) * 0.5, `unknown ${median(unknown)} ms vs known ${median(known)} ms`);
+  for (let i = 0; i < 8; i++) { known.push(await time('known@h3.test')); unknown.push(await time(`ghost${i}@h3.test`)); }
+  // The fastest of each: what the request itself costs. A busy CI machine (tests run in parallel, with coverage) only
+  // ever adds time, so the median could be pushed up by a few slow requests and fail without a real difference.
+  // Skipping the password work for an unknown address would still show (a few ms against ~40).
+  const fastest = (a) => Math.min(...a);
+  assert.ok(fastest(unknown) > fastest(known) * 0.5, `unknown ${fastest(unknown)} ms vs known ${fastest(known)} ms`);
 });
 
 test('S-05: at most 3 reset links an hour per account, whatever the network address; the answer stays the same', async () => {

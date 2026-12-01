@@ -186,29 +186,32 @@ personal data.
 ### The scheduled run (every 10 minutes)
 
 Reminders, alerts and failed e-mails go out when the console's `/internal/cron` is called: the console then runs the
-jobs of every site in its list. Two things call it:
+jobs of every site in its list. Three things call it:
 
 - **cron-job.org, every 10 minutes: the main schedule.** A free job there calls
   `GET https://<console>/internal/cron` with the header `Authorization: Bearer <the console's CRON_SECRET>`, with a
   timeout of 30 seconds and an e-mail when a run fails. A run answers `{"status":"ok", "sites": […]}`, one entry per
   site, and the console's log says `[jobs] cron: 3/3 sites ran their jobs`.
+- **Better Stack, every 5 minutes: a monitor that also runs the jobs.** The monitor "Car-Rental scheduled jobs
+  (every 5 min)" calls the same address with the same header and checks the answer contains `"status":"ok"`, from
+  several regions. It e-mails when a run fails (a 401 means its header no longer matches `CRON_SECRET`).
 - **Vercel Cron, once a day** (`vercel.json`), as a backup.
 
 There is no GitHub Actions schedule: GitHub runs scheduled workflows only when it has room, in practice every few hours.
 
-Both use the same `CRON_SECRET`: replacing it means changing it in the console's Vercel project (then redeploying) and
-in the cron-job.org job's header. Two runs at once, or one more than
-needed, send nothing twice. UptimeRobot can't be the schedule on its free plan: it can't send the header.
+All three use the same `CRON_SECRET`: replacing it means changing it in the console's Vercel project (then redeploying),
+in the cron-job.org job's header and in the Better Stack monitor's header. Two runs at once, or one more than needed,
+send nothing twice. UptimeRobot can't be the schedule on its free plan: it can't send the header.
 
 ### Watched from outside
 
 The alerts come from the console, so two things need someone outside to notice them:
 
-- **A site or the console is down:** an uptime service (UptimeRobot, Better Stack) checks each site's `/healthz`,
+- **A site or the console is down:** UptimeRobot checks each site's `/healthz` (and the main site's login page),
   which also queries the database, every 5 minutes.
-- **The schedule stopped** (the cron-job.org job paused or failing): cron-job.org e-mails on a failed run, and with
-  `HEALTHCHECK_URL` set, the console checks in after every scheduled run, and healthchecks.io e-mails when the check-ins
-  stop. A run where a site did not answer checks in as "fail".
+- **The schedule stopped** (the cron-job.org job paused or failing): cron-job.org and Better Stack e-mail on a failed
+  run, and with `HEALTHCHECK_URL` set, the console checks in after every scheduled run, and healthchecks.io e-mails
+  when the check-ins stop. A run where a site did not answer checks in as "fail".
 
 ### Alerts by e-mail
 

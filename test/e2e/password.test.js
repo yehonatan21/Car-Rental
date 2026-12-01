@@ -83,11 +83,15 @@ test('expired, forged and superseded links are refused', async () => {
 test('admin can send a reset link from the user card (also to themselves)', async () => {
   const u = createUser({ email: 'byadmin@pw.test' });
   assert.match((await admin.get(`/admin/users/${u.id}`)).text, /שליחת קישור לאיפוס סיסמה/);
-  await admin.post(`/admin/users/${u.id}/send-reset`, {}, `/admin/users/${u.id}`);
-  // No SMTP in tests: the mail only reaches data/outbox, so the admin is not told it was sent but gets the link.
-  const flash = admin.flash();
-  assert.equal(flash.type, 'warning');
-  const shown = /(\/password\/reset\?token=[\w%-]+)/.exec(flash.text)?.[1];
+  const r = await admin.post(`/admin/users/${u.id}/send-reset`, {}, `/admin/users/${u.id}`);
+  // No SMTP in tests: the mail only reaches data/outbox, so the admin is not told it was sent but gets the link, on a
+  // page of its own (not cached, in no cookie) with the way back to the card.
+  assert.equal(r.status, 200);
+  assert.match(r.text, /לא הוגדר שרת דואר, ולכן לא נשלח מייל\. אפשר להעביר למשתמש את קישור האיפוס הזה/);
+  assert.match(r.text, new RegExp(`href="/admin/users/${u.id}"`));
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  assert.equal(admin.flash(), null);
+  const shown = /(\/password\/reset\?token=[\w%-]+)/.exec(r.text)?.[1];
   assert.ok(shown, 'reset link shown to the admin');
   assert.equal((await client().get(shown)).status, 200, 'the shown link works');
   assert.ok(lastLink('byadmin@pw.test'));

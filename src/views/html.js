@@ -315,8 +315,15 @@ const fileInput = (name, { required = true } = {}) =>
   html`<input type="file" name="${name}" accept="image/*,application/pdf" data-max-bytes="${config.uploadMaxBytes}" ${required ? raw('required') : ''}>`;
 const licenseInput = (opts) => fileInput('license', opts);
 
+/**
+ * A password link to pass on by hand (no e-mail reached the person), with the message saying why. It goes in the page
+ * itself, never in the message carried to the next page (a cookie); the page sending it must not be cached.
+ */
+const passOnLink = (text, link) => html`<div class="flash flash-warning" role="status">${text}
+  <code dir="ltr" class="select-all">${link}</code></div>`;
+
 module.exports = {
-  filterBox,
+  filterBox, passOnLink,
   html, raw, escape, markdown, layout, csrfField, postForm, actionButton, decisionButtons, field, fieldError, errorSummary, pageOf, pager, badge, icon, pageHead, pageTabs, tabPanel, activeTab, asset, newPasswordPage, USER_STATUS, VEHICLE_STATUS,
   licenseInput, fileInput, uploadLimitLabel,
 };

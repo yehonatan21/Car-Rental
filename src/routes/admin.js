@@ -9,7 +9,7 @@ const config = require('../config');
 const bookings = require('../bookings');
 const google = require('../google');
 const storage = require('../storage');
-const { html, raw, markdown, filterBox, postForm, actionButton, decisionButtons, field, fieldError, errorSummary, pageOf, pager, badge, icon, pageHead, pageTabs, tabPanel, activeTab, newPasswordPage, licenseInput, uploadLimitLabel, USER_STATUS, VEHICLE_STATUS } = require('../views/html');
+const { html, raw, markdown, filterBox, passOnLink, postForm, actionButton, decisionButtons, field, fieldError, errorSummary, pageOf, pager, badge, icon, pageHead, pageTabs, tabPanel, activeTab, newPasswordPage, licenseInput, uploadLimitLabel, USER_STATUS, VEHICLE_STATUS } = require('../views/html');
 const { validIsraeliId, normalizePhone, validPhone, validEmail } = require('./public');
 const documents = require('./documents');
 const { actionLabel } = require('../views/audit-labels');
@@ -575,18 +575,21 @@ ${pager(req, p)}
     audit(req.user.id, 'user.create', 'user', id, `${v.role}${v.license_expiry ? `, רישיון עד ${v.license_expiry}` : ''}`);
     const u = getUser(id);
 
+    const licenseNote = status === 'license_update' ? ' הוא יתבקש להעלות רישיון נהיגה, ואחרי אישורך יוכל להזמין.' : '';
     let notice = ['success', `המשתמש ${fullName(u)} נוצר.`];
     if (v.send_invite) {
       const token = auth.createPasswordReset(id, auth.INVITE_TTL_MS);
       const sent = await mail.invitation(u, token, fullName(req.user)) && Boolean(config.smtp);
-      if (sent) auth.markResetDelivered(token);
-      notice = sent
-        ? ['success', `המשתמש ${fullName(u)} נוצר, ונשלח אליו מייל לבחירת סיסמה.`]
-        : ['warning', `המשתמש ${fullName(u)} נוצר, אבל ${config.smtp ? 'שליחת המייל נכשלה' : 'לא הוגדר שרת דואר ולכן לא נשלח מייל'}. `
-          + `אפשר להעביר לו את הקישור לבחירת סיסמה (תקף ל־7 ימים): ${config.baseUrl}/password/reset?token=${encodeURIComponent(token)}`];
+      if (!sent) {
+        // No e-mail reached them: the link to pass on is shown on a page of its own, never put in the message cookie.
+        return linkPage(res, { link: `${config.baseUrl}/password/reset?token=${encodeURIComponent(token)}`,
+          text: `המשתמש ${fullName(u)} נוצר, אבל ${config.smtp ? 'שליחת המייל נכשלה' : 'לא הוגדר שרת דואר ולכן לא נשלח מייל'}.${licenseNote} `
+            + 'אפשר להעביר לו את הקישור לבחירת סיסמה (תקף ל־7 ימים, מוצג רק כאן):' }, `/admin/users/${id}`);
+      }
+      auth.markResetDelivered(token);
+      notice = ['success', `המשתמש ${fullName(u)} נוצר, ונשלח אליו מייל לבחירת סיסמה.`];
     }
-    if (status === 'license_update') notice[1] += ' הוא יתבקש להעלות רישיון נהיגה, ואחרי אישורך יוכל להזמין.';
-    res.flash(...notice);
+    res.flash(notice[0], notice[1] + licenseNote);
     res.redirect(`/admin/users/${id}`);
   });
 
@@ -721,9 +724,17 @@ ${isSelf ? '' : deleteUserCard(req, u, list)}
     if (name !== 'note' && protectsMainAdmin(req, res, u)) return;
     const note = String(req.body.note || '').trim().slice(0, 500);
     const msg = await handler(u, req, note);
+    if (msg?.passOn) return linkPage(res, msg.passOn, `/admin/users/${u.id}`);
     if (msg) res.flash(msg.type || 'success', msg.text || msg);
     res.redirect(`/admin/users/${u.id}`);
   });
+
+  /** A password link to pass on, on a page of its own: in no cookie (as a message would be), and not cached. */
+  const linkPage = (res, { text, link }, back) => res.set('Cache-Control', 'no-store').page('קישור להעברה', html`
+<div class="narrow"><section class="card">
+  ${passOnLink(text, link)}
+  <p><a class="btn btn-primary" href="${back}">${icon('arrow', 16)} חזרה לכרטיס המשתמש</a></p>
+</section></div>`);
 
   userAction('approve', async (u, req) => {
     const expiry = String(req.body.license_expiry || '');
@@ -815,9 +826,9 @@ ${isSelf ? '' : deleteUserCard(req, u, list)}
     audit(req.user.id, 'user.password_reset_sent', 'user', u.id, sent ? 'email' : 'shown to admin');
     if (sent) return `נשלח אל ${u.email} קישור לאיפוס סיסמה (תקף לשעה)`;
     // No e-mail reached the user: give the admin the link to pass on (WhatsApp, SMS…). Single use, valid one hour.
-    const link = `${config.baseUrl}/password/reset?token=${encodeURIComponent(token)}`;
-    return { type: 'warning', text: `${config.smtp ? 'שליחת המייל נכשלה' : 'לא הוגדר שרת דואר, ולכן לא נשלח מייל'}. `
-      + `אפשר להעביר למשתמש את קישור האיפוס הזה (חד־פעמי, תקף לשעה): ${link}` };
+    return { passOn: { link: `${config.baseUrl}/password/reset?token=${encodeURIComponent(token)}`,
+      text: `${config.smtp ? 'שליחת המייל נכשלה' : 'לא הוגדר שרת דואר, ולכן לא נשלח מייל'}. `
+        + 'אפשר להעביר למשתמש את קישור האיפוס הזה (חד־פעמי, תקף לשעה, מוצג רק כאן):' } };
   });
 
   // A new password chosen by a manager (e.g. for someone who cannot receive e-mail). Not for your own account: that is

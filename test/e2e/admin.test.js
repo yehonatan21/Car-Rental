@@ -432,10 +432,11 @@ test('admin adds a user manually: active with a checked license, invitation link
   assert.equal((await admin.get('/admin/users/new')).status, 200);
   const expiry = time.addDays(time.today(), 400);
   const r = await admin.post('/admin/users/new', newUserForm({ email: 'Ron@Manual.test', license_expiry: expiry }, PNG), '/admin/users/new');
-  assert.equal(r.status, 303);
+  // No SMTP in tests: the invitation link is shown on a page of its own, with the way back to the new user's card.
+  assert.equal(r.status, 200);
   const u = db.prepare("SELECT * FROM users WHERE email = 'ron@manual.test'").get();
   assert.ok(u, 'created (e-mail stored in lowercase)');
-  assert.equal(r.location, `/admin/users/${u.id}`);
+  assert.match(r.text, new RegExp(`href="/admin/users/${u.id}"`));
   assert.equal(u.status, 'active');
   assert.equal(u.role, 'user');
   assert.equal(u.license_verified, 1);
@@ -444,10 +445,12 @@ test('admin adds a user manually: active with a checked license, invitation link
   assert.deepEqual(storedFile(u.license_file), PNG, 'license photo stored');
   assert.ok(db.prepare("SELECT 1 FROM audit_log WHERE action = 'user.create' AND target_id = ?").get(u.id));
 
-  // No SMTP in tests: the admin is shown the invitation link; the person also got it in the outbox.
-  const flash = admin.flash();
-  assert.equal(flash.type, 'warning');
-  const link = /(\/password\/reset\?token=[\w%-]+)/.exec(flash.text)?.[1];
+  // The link is on that page only: not in the message cookie, not cached. The person also got it in the outbox.
+  assert.match(r.text, /המשתמש רון כהן נוצר, אבל לא הוגדר שרת דואר ולכן לא נשלח מייל\./);
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  assert.equal(admin.flash(), null);
+  assert.doesNotMatch(r.headers.get('set-cookie') || '', /token/);
+  const link = /(\/password\/reset\?token=[\w%-]+)/.exec(r.text)?.[1];
   assert.ok(link);
   assert.ok(outbox().some((m) => m.to.includes('ron@manual.test') && m.subject === 'נפתח עבורך חשבון במערכת הזמנת הרכב'));
   const person = new Client(srv.base);
@@ -458,13 +461,30 @@ test('admin adds a user manually: active with a checked license, invitation link
   await person.login('ron@manual.test', 'Green-Door-Bell-4');
 });
 
-test('added without a license date: the person is asked to upload a license first', async () => {
+test('added without a license date: the person is asked to upload a license first', async (t) => {
   await admin.post('/admin/users/new', newUserForm({ email: 'nolicense@manual.test', send_invite: null }), '/admin/users/new');
   const u = db.prepare("SELECT * FROM users WHERE email = 'nolicense@manual.test'").get();
   assert.equal(u.status, 'license_update');
   assert.equal(u.license_verified, 0);
   assert.match(admin.flash().text, /יתבקש להעלות רישיון נהיגה/);
   assert.ok(!outbox().some((m) => m.to.includes('nolicense@manual.test')), 'no invitation when unticked');
+
+  // Invited without a license and without mail: the link page also says a license will be asked for.
+  const shown = await admin.post('/admin/users/new', newUserForm({ email: 'invited-nolicense@manual.test' }), '/admin/users/new');
+  assert.equal(shown.status, 200);
+  assert.match(shown.text, /לא נשלח מייל\. הוא יתבקש להעלות רישיון נהיגה, ואחרי אישורך יוכל להזמין\. אפשר להעביר לו את הקישור/);
+
+  // With mail that goes out: a message on the new user's card, as before.
+  const config = require('../../src/config');
+  const savedSmtp = config.smtp;
+  config.smtp = { host: 'smtp.example.org' };
+  t.after(() => { config.smtp = savedSmtp; });
+  t.mock.method(require('../../src/mail'), 'invitation', async () => true);
+  const mailed = await admin.post('/admin/users/new', newUserForm({ email: 'mailed@manual.test' }), '/admin/users/new');
+  const m = db.prepare("SELECT id FROM users WHERE email = 'mailed@manual.test'").get();
+  assert.equal(mailed.status, 303);
+  assert.equal(mailed.location, `/admin/users/${m.id}`);
+  assert.equal(admin.flash().text, 'המשתמש רון כהן נוצר, ונשלח אליו מייל לבחירת סיסמה. הוא יתבקש להעלות רישיון נהיגה, ואחרי אישורך יוכל להזמין.');
 
   await admin.post('/admin/users/new', newUserForm({ email: 'newadmin@manual.test', role: 'admin', send_invite: null }), '/admin/users/new');
   const a = db.prepare("SELECT * FROM users WHERE email = 'newadmin@manual.test'").get();

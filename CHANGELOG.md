@@ -4,6 +4,15 @@ What changed in each release of the car rental app (every client site and the ma
 Releases follow the numbers in [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md); each one is tagged `vX.Y.Z` on `main`,
 which deploys every site at once.
 
+## Unreleased
+
+### Security
+- The site's own admin pages: when no e-mail can be sent, the password link (adding a user with an invitation, "send
+  reset link" on a user's card) is shown on a page of its own, with the way back to the user's card, instead of in the
+  message carried to the next page in a cookie; the page isn't cached. The same as the console's (2.3.1).
+- `cross-spawn` 7.1.2 (was 7.0.6: GHSA-ghv9-86vm-4v8m, critical, command injection on Windows only). It comes with
+  `@vercel/functions` 3 and ESLint; the sites run on Linux, so they were not exposed. `npm audit`: 0 vulnerabilities.
+
 ## 2.3.1 (01/12/2026)
 
 ### Security

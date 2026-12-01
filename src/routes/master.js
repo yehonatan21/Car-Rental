@@ -16,7 +16,7 @@ const passkeys = require('../passkeys');
 const monitoring = require('../monitoring');
 const alerts = require('../alerts');
 const { DEFAULT_COLOR, brand } = require('../brand');
-const { html, raw, postForm, field, fieldError, errorSummary, badge, icon, pageHead, pageTabs, activeTab, newPasswordPage: passwordPage } = require('../views/html');
+const { html, raw, postForm, field, fieldError, errorSummary, badge, icon, pageHead, pageTabs, activeTab, newPasswordPage: passwordPage, passOnLink } = require('../views/html');
 const { validEmail } = require('./public');
 const { emailStatusCard, googleStatusCard } = require('./admin');
 const { mainAdminEmail } = require('../bootstrap');
@@ -1052,9 +1052,8 @@ ${r.users.map((u) => html`<tr>
     // No e-mail reached them: the link to pass on is shown on this page only, never put in a cookie (as a message
     // carried to the next page would be) or kept by the browser's cache.
     const link = `${config.baseUrl}/password/reset?token=${encodeURIComponent(token)}`;
-    res.set('Cache-Control', 'no-store').page('מנהלי המרכז', adminsPage(req, html`<div class="flash flash-warning" role="status">
-      ${email} נוסף/ה, אבל ${config.smtp ? 'שליחת המייל נכשלה' : 'לא הוגדר שרת דואר'}. העבירו את הקישור לבחירת סיסמה (תקף ל־7 ימים,
-      מוצג רק כאן): <code dir="ltr" class="break">${link}</code></div>`));
+    res.set('Cache-Control', 'no-store').page('מנהלי המרכז', adminsPage(req, passOnLink(`${email} נוסף/ה, אבל `
+      + `${config.smtp ? 'שליחת המייל נכשלה' : 'לא הוגדר שרת דואר'}. העבירו את הקישור לבחירת סיסמה (תקף ל־7 ימים, מוצג רק כאן):`, link)));
   });
 
   // After a lost device: the main admin removes another console admin's passkeys (they then add a new one).

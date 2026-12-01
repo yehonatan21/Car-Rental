@@ -168,14 +168,23 @@ test('registration still works end to end after all of the above', async () => {
   assert.match(page, /ממתין/);
 });
 
-test('adding a user: the browser lands on the new user card', async () => {
-  const fd = new FormData();
-  for (const [k, v] of Object.entries({ first_name: 'יעל', last_name: 'שחר', id_number: nextIdNumber(), phone: '0527654321',
-    email: 'added@reg.test', role: 'user', send_invite: '1' })) fd.set(k, v);
-  const { page, hops } = await landsOn(await admin.post('/admin/users/new', fd, '/admin/users/new'));
-  const u = db.prepare("SELECT id FROM users WHERE email = 'added@reg.test'").get();
+test('adding a user: the browser lands on the new user card, or on the invitation link that leads there', async () => {
+  const form = (email, invite) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries({ first_name: 'יעל', last_name: 'שחר', id_number: nextIdNumber(), phone: '0527654321',
+      email, role: 'user', ...(invite ? { send_invite: '1' } : {}) })) fd.set(k, v);
+    return fd;
+  };
+  let { page, hops } = await landsOn(await admin.post('/admin/users/new', form('added@reg.test', false), '/admin/users/new'));
+  let u = db.prepare("SELECT id FROM users WHERE email = 'added@reg.test'").get();
   assert.deepEqual(hops, [`/admin/users/${u.id}`]);
   assert.match(page, /יעל שחר/);
+  // Invited with no mail server: the link to pass on, at once (no redirect), with the way to the card.
+  ({ page, hops } = await landsOn(await admin.post('/admin/users/new', form('invited@reg.test', true), '/admin/users/new')));
+  u = db.prepare("SELECT id FROM users WHERE email = 'invited@reg.test'").get();
+  assert.deepEqual(hops, []);
+  assert.match(page, /password\/reset\?token=/);
+  assert.match(page, new RegExp(`href="/admin/users/${u.id}"`));
 });
 
 test('never a bare "Not found": a form re-sent to a page address, or an action on a deleted user, goes home', async () => {

@@ -4,7 +4,7 @@ What changed in each release of the car rental app (every client site and the ma
 Releases follow the numbers in [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md); each one is tagged `vX.Y.Z` on `main`,
 which deploys every site at once.
 
-## Unreleased
+## 2.3.1 (01/12/2026)
 
 ### Security
 - The page shown when a site can't start no longer shows the reason (it could name the database host or the site's
@@ -16,6 +16,8 @@ which deploys every site at once.
 ### Changed
 - `npm start` deployments: an exception nobody catches is logged and recorded, then the server exits so its
   supervisor starts a clean one, instead of running on in an unknown state. Vercel is not affected.
+- The scheduled run is triggered every 10 minutes by a cron-job.org job; GitHub Actions' schedule, which GitHub ran
+  only every few hours, stays as the backup (docs/master.md, "The scheduled run").
 
 ## 2.3.0 (30/11/2026)
 

@@ -144,7 +144,7 @@ async function snapshot({ fresh = false, live = fresh } = {}) {
 }
 
 /**
- * Checks and, when there is news, sends one e-mail. Several runs at once (GitHub's schedule and Vercel's cron) are
+ * Checks and, when there is news, sends one e-mail. Several runs at once (cron-job.org and Vercel's cron) are
  * kept apart by claiming the run in job_state; at most one check every 5 minutes. Returns what it did.
  */
 async function run({ snap, send = require('./mail').send } = {}) {

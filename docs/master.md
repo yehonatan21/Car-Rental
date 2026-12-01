@@ -166,7 +166,7 @@ address to the main site's `GOOGLE_RELAY_ALLOWED`.
   changes them), and the server-error rate.
 - **E-mails:** recipients today across all sites against the shared mailbox's daily limit (`MAIL_DAILY_LIMIT`, 500 like
   Gmail), failed today, and waiting for a retry.
-- **Scheduled jobs:** when each site last ran them (amber after 30 minutes: the GitHub schedule is not running).
+- **Scheduled jobs:** when each site last ran them (amber after 30 minutes: the cron-job.org schedule is not running).
 - **Per site:** response time, database size and rows, stored files, its Turso usage and Vercel requests this month,
   e-mails today, server errors in the last 24 hours, and the database key's expiry.
 - **Requests in the last 24 hours** (בקשות ב־24 שעות), per site, measured by the site itself: how long 95% of its
@@ -186,19 +186,18 @@ personal data.
 ### The scheduled run (every 10 minutes)
 
 Reminders, alerts and failed e-mails go out when the console's `/internal/cron` is called: the console then runs the
-jobs of every site in its list. Three things call it:
+jobs of every site in its list. Two things call it:
 
 - **cron-job.org, every 10 minutes: the main schedule.** A free job there calls
   `GET https://<console>/internal/cron` with the header `Authorization: Bearer <the console's CRON_SECRET>`, with a
   timeout of 30 seconds and an e-mail when a run fails. A run answers `{"status":"ok", "sites": […]}`, one entry per
   site, and the console's log says `[jobs] cron: 3/3 sites ran their jobs`.
-- **GitHub Actions (`.github/workflows/jobs.yml`): the backup.** It asks for every 10 minutes too, but GitHub runs
-  scheduled workflows when it has room: in practice every few hours. It can also be started by hand (Actions →
-  Scheduled jobs → Run workflow), and fails, naming the site, when a site did not answer.
-- **Vercel Cron, once a day** (`vercel.json`).
+- **Vercel Cron, once a day** (`vercel.json`), as a backup.
 
-All three use the same `CRON_SECRET`: replacing it means changing it in the console's Vercel project (then redeploying),
-in the cron-job.org job's header, and in GitHub's `CONSOLE_CRON_SECRET` secret. Two runs at once, or one more than
+There is no GitHub Actions schedule: GitHub runs scheduled workflows only when it has room, in practice every few hours.
+
+Both use the same `CRON_SECRET`: replacing it means changing it in the console's Vercel project (then redeploying) and
+in the cron-job.org job's header. Two runs at once, or one more than
 needed, send nothing twice. UptimeRobot can't be the schedule on its free plan: it can't send the header.
 
 ### Watched from outside
@@ -207,8 +206,7 @@ The alerts come from the console, so two things need someone outside to notice t
 
 - **A site or the console is down:** an uptime service (UptimeRobot, Better Stack) checks each site's `/healthz`,
   which also queries the database, every 5 minutes.
-- **The schedule stopped** (the cron-job.org job paused or failing, or GitHub's backup turned off after 60 days
-  without activity in the repository): cron-job.org e-mails on a failed run, and with
+- **The schedule stopped** (the cron-job.org job paused or failing): cron-job.org e-mails on a failed run, and with
   `HEALTHCHECK_URL` set, the console checks in after every scheduled run, and healthchecks.io e-mails when the check-ins
   stop. A run where a site did not answer checks in as "fail".
 
@@ -225,7 +223,7 @@ the console checks the same numbers and e-mails its active admins (or `ALERT_EMA
 
 One e-mail per run, only with news: a problem that appeared, got worse (amber → red) or was fixed. A problem still open
 is repeated once a day. The open alerts are listed at the top of **Monitoring**. If the e-mail fails, the next run tries
-again. `ALERT_EMAIL=off` turns alerts off. Until the GitHub schedule is set, the check runs once a day.
+again. `ALERT_EMAIL=off` turns alerts off. Until the cron-job.org job is set, the check runs once a day.
 
 ## Security
 

@@ -1,6 +1,6 @@
 {
   "name": "car-rental",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "description": "מערכת להזמנת רכב משותף",
   "main": "src/server.js",
   "private": true,

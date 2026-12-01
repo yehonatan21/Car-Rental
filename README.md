@@ -22,7 +22,7 @@
 |---|---|
 | **האתרים** | Vercel: כל לקוח בפרויקט משלו, ומסד נתונים ב־Turso. כל push ל־`main` מעדכן את כל האתרים יחד ([docs/vercel.md](docs/vercel.md)) |
 | **מרכז הניהול** | פרויקט Vercel נפרד (`APP_MODE=master`): יצירת לקוחות, כניסה לכל אתר כמנהל, מיתוג, השהיה ([docs/master.md](docs/master.md)) |
-| **תזכורות ומיילים** | משימה ב־cron-job.org מפעילה את מרכז הניהול כל 10 דקות, והוא מריץ את המשימות של כל האתרים. GitHub Actions הוא הגיבוי (`.github/workflows/jobs.yml`) ([docs/master.md](docs/master.md#the-scheduled-run-every-10-minutes)) |
+| **תזכורות ומיילים** | משימה ב־cron-job.org מפעילה את מרכז הניהול כל 10 דקות, והוא מריץ את המשימות של כל האתרים ([docs/master.md](docs/master.md#the-scheduled-run-every-10-minutes)) |
 
 ## מסמכים
 

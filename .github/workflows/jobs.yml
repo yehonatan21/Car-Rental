@@ -1,7 +1,8 @@
-# Every 10 minutes: the console runs the scheduled jobs of every client site (reminders before pickup and return,
-# alerts about waiting requests, license checks, retrying e-mails that failed). Vercel's free plan runs its own cron
-# only once a day, and the sites only run code while someone visits them, so this schedule is what makes reminders
-# arrive on time.
+# The BACKUP schedule of the console's scheduled run (reminders before pickup and return, alerts about waiting
+# requests, license checks, retrying e-mails that failed). The main schedule is a cron-job.org job calling the same
+# address every 10 minutes: GitHub asks for */10 below but runs scheduled workflows only when it has room, in practice
+# every few hours (docs/master.md, "The scheduled run"). It can also be started by hand (Run workflow), which checks
+# that every site answers.
 #
 # Needs, in the repository settings → Secrets and variables → Actions:
 #   variable CONSOLE_URL            the console's address, e.g. https://car-rental-master-taupe.vercel.app

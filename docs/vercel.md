@@ -109,6 +109,8 @@ settings.
 
 ## Scheduled jobs on Vercel
 Pickup/return reminders, license-expiry checks and closing finished bookings run:
+- **every 10 minutes** when the master console's scheduled run asks each site to (cron-job.org, with GitHub Actions as
+  the backup: see [master.md](master.md#the-scheduled-run-every-10-minutes));
 - **daily** through Vercel Cron (`vercel.json` → `/internal/cron` at 05:00 UTC; requires `CRON_SECRET`).
   The free Hobby plan allows one run per day, and
 - **at most every 15 minutes while the site is being used**, as part of handling a request.

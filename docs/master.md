@@ -183,19 +183,38 @@ address to the main site's `GOOGLE_RELAY_ALLOWED`.
 The account numbers are read at most every 5 minutes; **Refresh** (רענון) reads them now. Sites report counts only, never
 personal data.
 
+### The scheduled run (every 10 minutes)
+
+Reminders, alerts and failed e-mails go out when the console's `/internal/cron` is called: the console then runs the
+jobs of every site in its list. Three things call it:
+
+- **cron-job.org, every 10 minutes: the main schedule.** A free job there calls
+  `GET https://<console>/internal/cron` with the header `Authorization: Bearer <the console's CRON_SECRET>`, with a
+  timeout of 30 seconds and an e-mail when a run fails. A run answers `{"status":"ok", "sites": […]}`, one entry per
+  site, and the console's log says `[jobs] cron: 3/3 sites ran their jobs`.
+- **GitHub Actions (`.github/workflows/jobs.yml`): the backup.** It asks for every 10 minutes too, but GitHub runs
+  scheduled workflows when it has room: in practice every few hours. It can also be started by hand (Actions →
+  Scheduled jobs → Run workflow), and fails, naming the site, when a site did not answer.
+- **Vercel Cron, once a day** (`vercel.json`).
+
+All three use the same `CRON_SECRET`: replacing it means changing it in the console's Vercel project (then redeploying),
+in the cron-job.org job's header, and in GitHub's `CONSOLE_CRON_SECRET` secret. Two runs at once, or one more than
+needed, send nothing twice. UptimeRobot can't be the schedule on its free plan: it can't send the header.
+
 ### Watched from outside
 
 The alerts come from the console, so two things need someone outside to notice them:
 
 - **A site or the console is down:** an uptime service (UptimeRobot, Better Stack) checks each site's `/healthz`,
   which also queries the database, every 5 minutes.
-- **The schedule stopped** (GitHub turns schedules off after 60 days without activity in the repository): with
+- **The schedule stopped** (the cron-job.org job paused or failing, or GitHub's backup turned off after 60 days
+  without activity in the repository): cron-job.org e-mails on a failed run, and with
   `HEALTHCHECK_URL` set, the console checks in after every scheduled run, and healthchecks.io e-mails when the check-ins
   stop. A run where a site did not answer checks in as "fail".
 
 ### Alerts by e-mail
 
-On each scheduled run (`/internal/cron`: every 10 minutes from the GitHub schedule, and once a day from Vercel Cron)
+On each scheduled run (`/internal/cron`: every 10 minutes from cron-job.org, see above)
 the console checks the same numbers and e-mails its active admins (or `ALERT_EMAIL`) about:
 
 - a site that does not answer, answers slowly (over 3 s), has not run its jobs, has e-mails that failed for good, or

@@ -6,6 +6,8 @@ const time = require('../../time');
 const bookings = require('../../bookings');
 const { html, filterBox, postForm, actionButton, field, pageOf, pager, icon, pageHead } = require('../../views/html');
 const { later } = require('../../later');
+const handover = require('../../handover');
+const { handoverForm, handoverSummary } = require('../../views/handover');
 const { fullName, bookingBadge, userBadge, getUser, guarded, safeBack, bookingsTable, approvalNotice, userOptions } = require('./shared');
 
 module.exports = ({ app, requireAdmin }) => {
@@ -149,10 +151,12 @@ ${pageHead(`${b.kind === 'block' ? 'חסימת יומן' : 'הזמנה'} #${b.id
     <div class="actions-grid">
       ${b.status === 'pending' ? actionButton(req, `/admin/bookings/${b.id}/approve`, 'אישור ההזמנה', { cls: 'btn-primary' }) : ''}
       ${b.status === 'pending' ? actionButton(req, `/admin/bookings/${b.id}/reject`, 'דחייה', { cls: 'btn-danger', note: true }) : ''}
-      ${b.status === 'approved' ? actionButton(req, `/admin/bookings/${b.id}/cancel`, b.kind === 'block' ? 'הסרת החסימה' : 'ביטול ההזמנה', { cls: 'btn-danger', note: b.kind !== 'block', confirm: 'לבטל?' }) : ''}
+      ${b.status === 'approved' && !b.picked_up_at ? actionButton(req, `/admin/bookings/${b.id}/cancel`, b.kind === 'block' ? 'הסרת החסימה' : 'ביטול ההזמנה', { cls: 'btn-danger', note: b.kind !== 'block', confirm: 'לבטל?' }) : ''}
     </div>
   </section>
 </div>
+${handoverSummary(b, handover.photos(b.id), (p) => `/admin/bookings/${b.id}/photos/${p.id}`)}
+${b.kind === 'booking' && b.status === 'approved' && b.start_at <= time.now() ? handoverForm(req, b, `/admin/bookings/${b.id}`) : ''}
 <section class="card">
   <h2 class="section-title">${icon('clock')} היסטוריית שינויים</h2>
   <table class="table"><thead><tr><th>מועד</th><th>שינוי</th><th>על ידי</th><th>הערה</th></tr></thead><tbody>

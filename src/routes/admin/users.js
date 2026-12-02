@@ -283,10 +283,11 @@ ${isSelf ? '' : deleteUserCard(req, u, list)}
     }
     if (req.body.confirm !== '1') return refuse('יש לסמן את תיבת האישור כדי למחוק את המשתמש');
     const files = [u.license_file, u.pending_license_file].filter(Boolean);
+    require('../../handover').removePhotos('user_id = ?', u.id); // their bookings' pickup and return photos
     const bookingsCount = db.prepare('SELECT COUNT(*) AS n FROM bookings WHERE user_id = ?').get(u.id).n;
     transaction(() => {
       db.prepare('DELETE FROM bookings WHERE user_id = ?').run(u.id); // their history goes with them (ON DELETE CASCADE)
-      for (const [table, column] of [['bookings', 'created_by'], ['booking_history', 'actor_id'], ['audit_log', 'actor_id'], ['policies', 'created_by'], ['vehicle_documents', 'uploaded_by']]) {
+      for (const [table, column] of [['bookings', 'created_by'], ['booking_history', 'actor_id'], ['audit_log', 'actor_id'], ['policies', 'created_by'], ['vehicle_documents', 'uploaded_by'], ['booking_photos', 'uploaded_by']]) {
         db.prepare(`UPDATE ${table} SET ${column} = NULL WHERE ${column} = ?`).run(u.id);
       }
       db.prepare('DELETE FROM users WHERE id = ?').run(u.id); // sessions, codes, reset links, policy acceptances: cascade

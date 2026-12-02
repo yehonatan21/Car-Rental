@@ -173,6 +173,7 @@ function cancel(bookingId, actor, note) {
   const isAdmin = actor.role === 'admin';
   if (!isAdmin && b.user_id !== actor.id) throw new BookingError('ההזמנה לא נמצאה');
   if (!['pending', 'approved'].includes(b.status)) throw new BookingError('לא ניתן לבטל הזמנה בסטטוס זה');
+  if (b.picked_up_at) throw new BookingError('הרכב כבר נאסף בהזמנה זו, ולכן אי אפשר לבטל אותה. יש לרשום את החזרת הרכב');
   if (!isAdmin && b.status === 'approved') {
     const hours = getSettings().cancel_hours_before;
     if (time.hoursBetween(time.now(), b.start_at) < hours) {
@@ -218,9 +219,15 @@ function createBlock(adminId, { vehicleId, start, end, reason }) {
   });
 }
 
-/** Approved bookings whose end time passed become "completed". Returns how many changed. */
+/**
+ * Approved bookings whose end time passed become "completed". Returns how many changed. A car picked up and not yet
+ * returned stays out (src/handover.js) until its return is recorded; with handover_required, so does every booking
+ * (blocks of the calendar are closed as before).
+ */
 function completeFinished() {
-  const done = db.prepare("SELECT * FROM bookings WHERE status = 'approved' AND end_at <= ?").all(time.now());
+  const waitForReturn = getSettings().handover_required ? "kind = 'booking' OR " : '';
+  const done = db.prepare(`SELECT * FROM bookings WHERE status = 'approved' AND end_at <= ?
+    AND NOT (${waitForReturn}(picked_up_at IS NOT NULL AND returned_at IS NULL))`).all(time.now());
   for (const b of done) changeStatus(b, 'completed', null, 'מועד ההזמנה הסתיים');
   return done.length;
 }

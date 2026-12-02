@@ -64,6 +64,9 @@ function bookingRulesCard(req) {
       <span><b>אישור אוטומטי של בקשות</b><br><small class="muted">בקשה שאין שום דבר שמונע אותה מאושרת מיד, בלי לחכות למנהל: המועד פנוי (כולל זמן ההתארגנות),
         הרכב זמין, והמשתמש פעיל עם רישיון בתוקף. אם בקשה של מישהו אחר ממתינה לאותו זמן, הבקשה נשארת לאישור מנהל.
         המשתמש והמנהלים מקבלים מייל אישור כרגיל.</small></span></label>
+    <label class="check toggle-row"><input type="checkbox" name="handover_required" value="1" ${s.handover_required ? 'checked' : ''}>
+      <span><b>חובה לרשום החזרה של כל הזמנה</b><br><small class="muted">בלי הסימון, רק הזמנה שהנהג/ת רשמו בה איסוף נשארת פתוחה עד שנרשמת ההחזרה.
+        עם הסימון, כל הזמנה נשארת פתוחה עד רישום ההחזרה (על ידי הנהג/ת או מנהל), ומי שלא החזיר/ה 30 דקות אחרי המועד מקבל/ת תזכורת, וגם המנהלים.</small></span></label>
     <div class="grid2">${keys.slice(0, 4).map(input)}</div>
     <hr class="form-sep">
     <h3 class="sub-title">${icon('clock', 18)} תזכורות והתראות במייל</h3>
@@ -329,8 +332,10 @@ ${pageTabs(SETTINGS_TABS, 'חלקי ההגדרות', tab)}
       if (Number.isInteger(n) && n >= 0) setSetting(k, n);
     }
     // A checkbox: absent when unticked. Only this form posts the booking rules, so absent means off.
-    if (Object.keys(SETTING_LABELS).some((k) => k in req.body)) setSetting('auto_approve', req.body.auto_approve === '1' ? 1 : 0);
-    audit(req.user.id, 'settings.update', null, null, JSON.stringify(req.body, [...Object.keys(SETTING_LABELS), 'auto_approve']));
+    if (Object.keys(SETTING_LABELS).some((k) => k in req.body)) {
+      for (const k of ['auto_approve', 'handover_required']) setSetting(k, req.body[k] === '1' ? 1 : 0);
+    }
+    audit(req.user.id, 'settings.update', null, null, JSON.stringify(req.body, [...Object.keys(SETTING_LABELS), 'auto_approve', 'handover_required']));
     res.flash('success', 'ההגדרות נשמרו');
     res.redirect('/admin/settings?tab=bookings');
   });

@@ -14,6 +14,7 @@ const passkeys = require('../passkeys');
 const config = require('../config');
 const { brand } = require('../brand');
 const push = require('../push');
+const handover = require('../handover');
 
 const STATUS_HELP = {
   pending: 'החשבון ממתין לבדיקת המנהל. תישלח הודעה בדואר האלקטרוני לאחר האישור.',
@@ -28,12 +29,15 @@ const bookingBadge = (status) => badge(status, bookings.STATUS_LABELS[status]);
 /** One row of a user's bookings. `settings`: read once for the whole table (it used to be one query per row). */
 function bookingRow(req, b, { showCancel, settings }) {
   const lateApproved = b.status === 'approved' && time.hoursBetween(time.now(), b.start_at) < settings.cancel_hours_before;
+  const step = handover.nextStep(b, req.user).step;
   return html`<tr id="b-${b.id}">
     <td data-label="איסוף">${time.fmt(b.start_at)}</td>
     <td data-label="החזרה">${time.fmt(b.end_at)}</td>
     <td data-label="מטרה">${b.purpose || '—'}</td>
     <td data-label="סטטוס">${bookingBadge(b.status)}</td>
-    <td data-label="">${showCancel && ['pending', 'approved'].includes(b.status)
+    <td data-label="">${step ? html`<a class="btn btn-primary btn-sm" href="/me/bookings/${b.id}/handover">${step === 'pickup' ? 'איסוף הרכב' : 'החזרת הרכב'}</a> ` : ''}${b.picked_up_at || b.returned_at
+      ? (step ? '' : html`<a class="btn btn-light btn-sm" href="/me/bookings/${b.id}/handover">איסוף והחזרה</a>`)
+      : showCancel && ['pending', 'approved'].includes(b.status)
       ? (lateApproved
         ? html`<small class="muted">ביטול דרך המנהל בלבד</small>`
         : actionButton(req, `/me/bookings/${b.id}/cancel`, 'ביטול ההזמנה', { cls: 'btn-danger btn-sm', confirm: `לבטל את ההזמנה של ${time.fmt(b.start_at)}?` }))
@@ -47,9 +51,11 @@ function bookingTable(req, list, { settings, ...opts }) {
       <tbody>${list.map((b) => bookingRow(req, b, { ...opts, settings }))}</tbody></table>`;
 }
 
+// Open: still to come, or approved and not closed yet (a car out past its end time stays open until it is returned).
+const OPEN = "status IN ('pending','approved') AND (end_at > ? OR status = 'approved')";
+
 function upcomingFor(userId) {
-  return db.prepare(`SELECT * FROM bookings WHERE user_id = ? AND kind = 'booking' AND end_at > ?
-    AND status IN ('pending','approved') ORDER BY start_at`).all(userId, time.now());
+  return db.prepare(`SELECT * FROM bookings WHERE user_id = ? AND kind = 'booking' AND ${OPEN} ORDER BY start_at`).all(userId, time.now());
 }
 
 /** Is this person one of the console's admins (the console requires them to have a passkey)? */
@@ -105,7 +111,8 @@ module.exports = ({ app, requireLogin, requireRecentAuth, licenseUpload }) => {
     const needsPolicy = !userAcceptedPolicy(u.id);
     // The next booking comes first, with what can be done about it (U-9).
     const next = upcoming[0];
-    const cancellable = next && (next.status === 'pending'
+    const nextStep = next && handover.nextStep(next, u).step;
+    const cancellable = next && !next.picked_up_at && (next.status === 'pending'
       || (next.status === 'approved' && time.hoursBetween(time.now(), next.start_at) >= getSettings().cancel_hours_before));
     res.page('אזור אישי', html`
 ${pageHead(`שלום ${u.first_name}`, { iconName: 'user', sub: 'האזור האישי שלך: סטטוס החשבון, ההזמנות והפרטים.' })}
@@ -128,7 +135,8 @@ ${next ? html`<section class="card next-booking">
       <div class="muted small">${next.purpose || 'ללא מטרה'}</div></div>
     ${bookingBadge(next.status)}</div>
   ${next.status === 'pending' ? html`<p class="muted small">הבקשה ממתינה לאישור המנהל. תישלח הודעה במייל כשתאושר.</p>` : ''}
-  <div class="kv-inline"><a class="btn btn-light btn-sm" href="/me/bookings#b-${next.id}">פרטים</a>
+  <div class="kv-inline">${nextStep ? html`<a class="btn btn-primary btn-sm" href="/me/bookings/${next.id}/handover">${icon('car', 16)} ${nextStep === 'pickup' ? 'איסוף הרכב' : 'החזרת הרכב'}</a>` : ''}
+    <a class="btn btn-light btn-sm" href="/me/bookings#b-${next.id}">פרטים</a>
     ${cancellable ? postForm(req, `/me/bookings/${next.id}/cancel`, html`<button class="btn btn-danger btn-sm" data-confirm="לבטל את ההזמנה של ${time.fmt(next.start_at)}?">ביטול ההזמנה</button>`, 'class="inline"') : ''}</div>
 </section>` : ''}
 
@@ -228,9 +236,8 @@ ${pushCard(req, u)}
     const now = time.now();
     // Upcoming: every open one (few, capped by max_open_bookings). History: 50 to a page, newest first, so a member
     // with years of bookings doesn't load them all on every visit.
-    const future = db.prepare(`SELECT * FROM bookings WHERE user_id = ? AND kind = 'booking' AND end_at > ?
-      AND status IN ('pending','approved') ORDER BY start_at`).all(req.user.id, now);
-    const pastWhere = `user_id = ? AND kind = 'booking' AND NOT (end_at > ? AND status IN ('pending','approved'))`;
+    const future = db.prepare(`SELECT * FROM bookings WHERE user_id = ? AND kind = 'booking' AND ${OPEN} ORDER BY start_at`).all(req.user.id, now);
+    const pastWhere = `user_id = ? AND kind = 'booking' AND NOT (${OPEN})`;
     const p = pageOf(req, db.prepare(`SELECT COUNT(*) AS n FROM bookings WHERE ${pastWhere}`).get(req.user.id, now).n);
     const past = db.prepare(`SELECT * FROM bookings WHERE ${pastWhere} ORDER BY start_at DESC LIMIT ? OFFSET ?`)
       .all(req.user.id, now, p.limit, p.offset);

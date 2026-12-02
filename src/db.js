@@ -24,6 +24,7 @@ const DEFAULT_SETTINGS = {
   pending_alert_hours: '24',      // התראה על בקשה שממתינה זמן רב
   license_warn_days: '30',
   auto_approve: '0',              // 1 = a request nothing stands in the way of is approved at once (no admin needed)
+  handover_required: '0',         // 1 = every booking must be returned through pickup/return (src/handover.js)
 };
 
 // The schema is set up by numbered migrations (src/migrations): each one runs once per database and is recorded in

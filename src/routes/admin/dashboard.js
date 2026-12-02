@@ -6,6 +6,7 @@ const config = require('../../config');
 const bookings = require('../../bookings');
 const { html, badge, icon, pageHead, VEHICLE_STATUS } = require('../../views/html');
 const documents = require('../documents');
+const handover = require('../../handover');
 const { fullName, DASHBOARD_ROWS, bookingsTable } = require('./shared');
 
 module.exports = ({ app, requireAdmin }) => {
@@ -23,6 +24,7 @@ module.exports = ({ app, requireAdmin }) => {
       WHERE b.status = 'approved' AND b.end_at > ? AND b.start_at < ? ORDER BY b.start_at`).all(now, time.addDays(today, 14) + 'T00:00');
     const licenses = db.prepare(`SELECT * FROM users WHERE status IN ('active','license_update') AND role = 'user'
       AND license_expiry <= ? ORDER BY license_expiry`).all(time.addDays(today, s.license_warn_days));
+    const out = handover.outNow(); // picked up and not back, and the late ones (src/handover.js)
     const vehicleAlerts = [];
     if (v.status !== 'available') vehicleAlerts.push(`הרכב בסטטוס "${VEHICLE_STATUS[v.status]}"`);
     for (const [key, label] of [['insurance_renewal', 'חידוש ביטוח'], ['registration_renewal', 'חידוש רישיון רכב'], ['next_service', 'טיפול']]) {
@@ -69,6 +71,12 @@ ${!config.smtp && (config.production || config.onVercel) ? html`<div class="flas
       <a href="/admin/users/${u.id}">${fullName(u)}</a> – ${time.fmt(u.license_expiry)} ${u.license_expiry < today ? badge('blocked', 'פג') : badge('pending', 'בקרוב')}</li>`)}</ul>` : ''}
   </section>
 </div>
+${out.length ? html`<section class="card ${out.some((b) => b.late) ? 'alert' : ''}" id="out">
+  <h2 class="section-title">${icon('car')} ${out.some((b) => b.late) ? 'הרכב לא הוחזר בזמן' : 'הרכב בדרכים'}</h2>
+  <ul class="plain">${out.map((b) => html`<li><a href="/admin/bookings/${b.id}">${b.first_name ? fullName(b) : `הזמנה #${b.id}`}</a>
+    – ${b.picked_up_at ? `נאסף ${time.fmt(b.picked_up_at)}, ` : 'האיסוף לא נרשם, '}החזרה ${time.fmt(b.end_at)}
+    ${b.late ? badge('rejected', 'באיחור') : ''} ${b.phone ? html`<a href="tel:${b.phone}" dir="ltr">${b.phone}</a>` : ''}</li>`)}</ul>
+</section>` : ''}
 ${vehicleAlerts.length ? html`<div class="card alert"><h2 class="section-title">${icon('alert')} התראות רכב</h2><ul>${vehicleAlerts.map((a) => html`<li>${a}</li>`)}</ul><a href="/admin/vehicle">לניהול הרכב</a></div>` : ''}
 <section class="card">
   <div class="page-head"><h2 class="section-title">${icon('calendar')} ההזמנות הקרובות</h2>

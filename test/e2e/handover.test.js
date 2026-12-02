@@ -227,3 +227,32 @@ test('a license upload whose declared type names a built-in is refused too', asy
     assert.equal(db.prepare('SELECT pending_license_file FROM users WHERE id = ?').get(u.id).pending_license_file, null, type);
   }
 });
+
+test('pickup and return forms: at most 20 submissions per person in 15 minutes, refused before any photo is received', async () => {
+  const { u, c } = await driver('spam@handover.test');
+  const id = booking(u, 10, 60);
+  const page = `/me/bookings/${id}/handover`;
+  const token = await c.csrf(page);
+  const send = () => {
+    const fd = form({ fuel: '50' }, [{}]); // no odometer: refused by validation, as a script hammering the form would be
+    fd.set('_csrf', token);
+    return c.req('POST', `/me/bookings/${id}/pickup`, fd);
+  };
+  for (let i = 0; i < 20; i++) {
+    await send();
+    assert.match(c.flash().text, /מד הקילומטרים/, `attempt ${i + 1} reaches the form`);
+  }
+  const files = () => require('node:fs').readdirSync(require('../../src/config').uploadsDir).length;
+  const before = files();
+  const r = await send();
+  assert.equal(r.status, 303);
+  assert.equal(r.location, page);
+  assert.match(c.flash().text, /יותר מדי ניסיונות/);
+  assert.equal(files(), before, 'the refused upload was never stored');
+  // Someone else is not affected.
+  const other = await driver('calm@handover.test');
+  const mine = booking(other.u, 10, 60);
+  await other.c.post(`/me/bookings/${mine}/pickup`, form({ odometer: '5', fuel: '50' }), `/me/bookings/${mine}/handover`);
+  assert.ok(getBooking(mine).picked_up_at);
+  db.prepare("DELETE FROM throttle WHERE key LIKE 'handover:%'").run();
+});

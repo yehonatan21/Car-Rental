@@ -6,12 +6,29 @@ const time = require('../time');
 const mail = require('../mail');
 const storage = require('../storage');
 const bookings = require('../bookings');
+const auth = require('../auth');
 const handover = require('../handover');
 const { later } = require('../later');
 const { html, icon, pageHead, badge } = require('../views/html');
 const { handoverForm, handoverSummary } = require('../views/handover');
 
 const discard = (req) => { for (const f of req.files || []) storage.discard(f); };
+
+/**
+ * Per person: at most 20 pickup/return submissions in 15 minutes (counted in the database, shared by every server
+ * instance; src/auth.js). Normal use is one or two; this stops a script from uploading photos over and over. Checked
+ * before the upload is read, so refused photos are never received. A cross-site form can't spend someone's count:
+ * those are refused earlier (server.js, before any upload).
+ */
+const HANDOVER_MAX = 20;
+const HANDOVER_WINDOW_MS = 15 * 60000;
+const toMine = (id) => `/me/bookings/${id}/handover`;
+const toAdmin = (id) => `/admin/bookings/${id}#handover-details`;
+const limit = (back) => (req, res, next) => {
+  if (!auth.throttled(`handover:${req.user.id}`, HANDOVER_MAX, HANDOVER_WINDOW_MS)) return next();
+  res.flash('error', 'יותר מדי ניסיונות ברצף. נסו שוב בעוד כמה דקות.');
+  res.redirect(303, back(Number(req.params.id)));
+};
 
 module.exports = ({ app, requireLogin, requireAdmin, photoUpload }) => {
   /** Runs a pickup or return for the base path's role, then goes back to where it came from. */
@@ -64,12 +81,12 @@ ${pageHead('איסוף והחזרה של הרכב', { iconName: 'car', sub: `${t
   ${b.instructions && !b.returned_at ? html`<section class="card"><h2 class="section-title">${icon('file')} הנחיות לרכב</h2><p class="pre">${b.instructions}</p></section>` : ''}
 </div>`);
   });
-  app.post('/me/bookings/:id/pickup', requireLogin, photoUpload, record('pickup', (id) => `/me/bookings/${id}/handover`));
-  app.post('/me/bookings/:id/return', requireLogin, photoUpload, record('return', (id) => `/me/bookings/${id}/handover`));
+  app.post('/me/bookings/:id/pickup', requireLogin, limit(toMine), photoUpload, record('pickup', toMine));
+  app.post('/me/bookings/:id/return', requireLogin, limit(toMine), photoUpload, record('return', toMine));
   app.get('/me/bookings/:id/photos/:photo', requireLogin, (req, res) => sendPhoto(req, res, own(req)));
 
   // ---------- A manager, from the booking's page ----------
-  app.post('/admin/bookings/:id/pickup', requireAdmin, photoUpload, record('pickup', (id) => `/admin/bookings/${id}#handover-details`));
-  app.post('/admin/bookings/:id/return', requireAdmin, photoUpload, record('return', (id) => `/admin/bookings/${id}#handover-details`));
+  app.post('/admin/bookings/:id/pickup', requireAdmin, limit(toAdmin), photoUpload, record('pickup', toAdmin));
+  app.post('/admin/bookings/:id/return', requireAdmin, limit(toAdmin), photoUpload, record('return', toAdmin));
   app.get('/admin/bookings/:id/photos/:photo', requireAdmin, (req, res) => sendPhoto(req, res, bookings.getBooking(Number(req.params.id))));
 };

@@ -18,6 +18,9 @@ Release plan R4 (pickup and return) and R5.1–R5.3 (structure).
 - **Setting "every booking must be returned"** (Settings → Bookings and reminders, off by default): bookings never
   picked up also stay open until a return is recorded, and are reported late like the others.
 - Photos of the car are kept a year after the return, and deleted at once with the driver's account (docs/privacy.md).
+- Pickup and return forms: at most 20 submissions per person in 15 minutes, refused before any photo is received.
+- Uploads: file types are looked up only among the accepted ones, and only files inside the uploads folder are opened
+  or deleted (CodeQL).
 - **Code scanning** (CodeQL) on every push, pull request and weekly.
 
 ### Changed (no visible change)

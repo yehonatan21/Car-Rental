@@ -439,6 +439,11 @@ for (const input of document.querySelectorAll('input[type=file]')) {
   const name = box.querySelector('.file-pick-name');
   const show = () => {
     const f = input.files && input.files[0];
+    if (input.files && input.files.length > 1) { // several photos (pickup and return): how many, not each name
+      name.textContent = `${input.files.length} תמונות נבחרו`;
+      box.classList.add('has-file');
+      return;
+    }
     // The name in its own direction and the extension apart, so "רישיון-רכב-2027.pdf" doesn't come out as
     // "pdf.2027-רישיון-רכב" (text, never HTML: a file name is not trusted).
     name.replaceChildren();
@@ -473,7 +478,43 @@ for (const input of document.querySelectorAll('input[type=file]')) {
   input.addEventListener('file-pick-sync', show); // after app.js swaps in a smaller photo
 }
 
-for (const input of document.querySelectorAll('input[type=file][data-max-bytes]')) {
+// Pickup and return photos (data-photos = how many): each made small (1600 px is plenty to see a scratch) so that
+// four of them stay well under the request size limit together, and the total checked before sending.
+for (const input of document.querySelectorAll('input[type=file][data-photos]')) {
+  const max = Number(input.dataset.maxBytes);
+  const most = Number(input.dataset.photos);
+  const note = document.createElement('small');
+  note.className = 'upload-note';
+  note.setAttribute('aria-live', 'polite');
+  input.after(note);
+  input.addEventListener('change', async () => {
+    const picked = [...input.files];
+    note.textContent = '';
+    note.classList.remove('bad');
+    if (!picked.length) return;
+    const refuse = (text) => {
+      input.value = '';
+      input.dispatchEvent(new Event('file-pick-sync'));
+      note.textContent = text;
+      note.classList.add('bad');
+    };
+    if (picked.length > most) return refuse(`אפשר לצרף עד ${most} תמונות. בחרו שוב.`);
+    note.textContent = 'מכין את התמונות…';
+    const out = [];
+    for (const f of picked) {
+      try { out.push(f.size > 400 * 1024 ? await shrinkImage(f, 1600, 0.8) : f); } catch { out.push(f); }
+    }
+    const total = out.reduce((n, f) => n + f.size, 0);
+    if (total > max) return refuse(`התמונות גדולות מדי יחד (${mb(total)}, עד ${mb(max)}). בחרו פחות תמונות.`);
+    const dt = new DataTransfer();
+    for (const f of out) dt.items.add(f);
+    input.files = dt.files;
+    input.dispatchEvent(new Event('file-pick-sync'));
+    note.textContent = '';
+  });
+}
+
+for (const input of document.querySelectorAll('input[type=file][data-max-bytes]:not([data-photos])')) {
   const max = Number(input.dataset.maxBytes);
   const note = document.createElement('small');
   note.className = 'upload-note';

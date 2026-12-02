@@ -9,6 +9,8 @@ const LABELS = {
   'booking.cancel': 'ביטול הזמנה',
   'booking.expire': 'ביטול אוטומטי: הבקשה לא אושרה עד מועד האיסוף',
   'booking.manual': 'הזמנה ידנית',
+  'booking.pickup': 'איסוף הרכב נרשם',
+  'booking.return': 'החזרת הרכב נרשמה',
   'booking.reject': 'דחיית בקשת הזמנה',
   'license.view': 'צפייה ברישיון נהיגה',
   'mail.failed': 'שליחת מייל נכשלה',

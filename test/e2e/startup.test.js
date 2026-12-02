@@ -88,7 +88,7 @@ test('schema upgrade while another instance upgrades the same database: its colu
     // An older version set it up: the setup runs again on the next start.
     const { DatabaseSync } = require('node:sqlite');
     const file = new DatabaseSync(path.join(dir, 'app.db'));
-    file.exec("UPDATE app_meta SET value = 'older' WHERE key = 'schema_version'");
+    file.exec('DELETE FROM schema_migrations');
     file.close();
     assert.match(load(['-r', fixture('racing-schema.js')]), /READY/);
   } finally {
@@ -104,14 +104,14 @@ test('a setup statement the database interrupts is tried again; the start goes o
   try {
     // A new database: every table, index and app_meta row is interrupted once.
     const out = load('once', "console.log(JSON.stringify(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name)));"
-      + "console.log('version ' + db.prepare(\"SELECT value FROM app_meta WHERE key = 'schema_version'\").get().value);");
+      + "console.log('version ' + db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v);");
     assert.match(out, /READY/);
     assert.match(out, /"admin_level"/);
-    assert.match(out, /version [0-9a-f]{16}/);
+    assert.match(out, new RegExp(`version ${require('../../src/migrations').at(-1).version}\\b`));
     // An older version set it up: the column changes are interrupted once each, and are made.
     const { DatabaseSync } = require('node:sqlite');
     const file = new DatabaseSync(path.join(dir, 'app.db'));
-    file.exec("ALTER TABLE users DROP COLUMN admin_level; UPDATE app_meta SET value = 'older' WHERE key = 'schema_version'");
+    file.exec('ALTER TABLE users DROP COLUMN admin_level; DELETE FROM schema_migrations');
     file.close();
     assert.match(load('once', "console.log(db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'admin_level'));"),
       /READY\ntrue/);

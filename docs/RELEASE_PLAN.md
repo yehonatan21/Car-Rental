@@ -32,7 +32,7 @@ The three critical and high findings (SEC-001 to SEC-003) were fixed on 18/11. T
 ## Decisions (answered 19/11/2026)
 
 D1 yes (GitHub schedule) · D2 "in service" blocks new requests, approvals and manual bookings · D3 photos of rejected
-registrations are deleted after 30 days · D4 Vercel only · D5 (pickup/return) to be decided after R3.
+registrations are deleted after 30 days · D4 Vercel only · D5 (pickup/return) yes, built as R4 (02/12/2026).
 
 ---|---|---|---|
 | D1 | May a GitHub Actions scheduled workflow call the console every 10 minutes? Vercel's free plan allows only one cron run a day. | R1 | Yes. It's free, and the console then runs the jobs of every site |
@@ -99,7 +99,11 @@ registrations are deleted after 30 days · D4 Vercel only · D5 (pickup/return) 
 
 **Done when:** the tests above pass in both modes, and a car in service can't be booked.
 
-## R4: v2.0 Pickup and return (check-in / check-out) *(P1, only if D5 is yes)*
+## R4: v2.0 Pickup and return (check-in / check-out) *(P1, only if D5 is yes)*: **done 02/12/2026, shipped as 2.4.0**
+
+*D5 answered yes (02/12/2026). As built: no new `active` status (it would need a rebuild of the bookings table's CHECK);
+"out" is `picked_up_at` set and `returned_at` empty. Optional by default; the setting `handover_required` makes every
+booking wait for a recorded return. Photos are kept a year after the return. See `src/handover.js`.*
 
 - `bookings`: `picked_up_at`, `returned_at`, `odometer_start` and `odometer_end`, `fuel_start` and `fuel_end`, and `damage_note`.
 - New table `booking_photos`, using the existing storage.
@@ -109,10 +113,10 @@ registrations are deleted after 30 days · D4 Vercel only · D5 (pickup/return) 
 
 **Done when:** every booking from 01/2027 has a confirmed return, or a late-return alert.
 
-## R5: v2.1 Structure and speed *(P1, no visible change)*
+## R5: v2.1 Structure and speed *(P1, no visible change)*: **1–3 done 02/12/2026, shipped as 2.4.0; 4 waits for measurements**
 
 1. **Numbered migrations:** `src/db/migrations/001_initial.js`, … and a `schema_migrations` table. The current setup becomes migration 001, and existing databases are marked as being at 001. **Done when** an old production database copy upgrades cleanly, tested with a copy of each client's schema.
-2. **Non-blocking password hashing and file reads:** `crypto.scrypt` with a promise instead of `scryptSync`; `fs.promises` in `storage.js`. Small and safe.
+2. **(Done: every request handler hashes off the main thread; `scryptSync` is left only in the first-admin bootstrap at startup and the CLI scripts.)** **Non-blocking password hashing and file reads:** `crypto.scrypt` with a promise instead of `scryptSync`; `fs.promises` in `storage.js`. Small and safe.
 3. **Split `admin.js` by area,** one commit per area, tests green after each:
    - `routes/admin/{dashboard,users,bookings,vehicle,settings,audit}.js`;
    - the SQL and rules into `services/users.js` and `services/bookings.js` (bookings is already a module);

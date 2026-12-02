@@ -118,7 +118,7 @@ test('the columns of the removed two-step verification are dropped from an exist
   if (!has('users', 'totp_secret')) db.exec('ALTER TABLE users ADD COLUMN totp_secret TEXT');
   if (!has('users', 'totp_enabled')) db.exec('ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0');
   if (!has('sessions', 'needs_2fa')) db.exec('ALTER TABLE sessions ADD COLUMN needs_2fa INTEGER NOT NULL DEFAULT 0');
-  db.prepare("DELETE FROM app_meta WHERE key = 'schema_version'").run(); // as after a new version of db.js
+  db.prepare('DELETE FROM schema_migrations').run(); // as a database set up before numbered migrations
   const out = JSON.parse(inNewProcess(`
     const { db } = require('./src/db');
     const has = (t, c) => db.prepare('PRAGMA table_info(' + t + ')').all().some((x) => x.name === c);
@@ -166,4 +166,14 @@ test('deleting a user forgets their details in the action log in one pass, with 
   t.mock.method(db, 'prepare', function recording(sql) { if (/audit_log/.test(sql)) touching.push(sql); return prepare.call(this, sql); });
   forgetIdentifiers({ first_name: '', last_name: '', email: '', id_number: '12', phone: null });
   assert.equal(touching.length, 0);
+});
+
+test('a setting missing from the database reads as its default, and saving it adds it back (no migration needed)', () => {
+  const { db, getSettings, setSetting, DEFAULT_SETTINGS } = require('../../src/db');
+  const before = db.prepare("SELECT value FROM settings WHERE key = 'buffer_minutes'").get()?.value;
+  db.prepare("DELETE FROM settings WHERE key = 'buffer_minutes'").run();
+  assert.equal(getSettings().buffer_minutes, Number(DEFAULT_SETTINGS.buffer_minutes));
+  setSetting('buffer_minutes', 15);
+  assert.equal(db.prepare("SELECT value FROM settings WHERE key = 'buffer_minutes'").get().value, '15');
+  setSetting('buffer_minutes', before ?? DEFAULT_SETTINGS.buffer_minutes);
 });

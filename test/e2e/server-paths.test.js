@@ -67,7 +67,7 @@ test('an unexpected error in a page: a 500 page without details, and the error i
   t.mock.method(console, 'error', () => {});
   const prepare = db.prepare;
   t.mock.method(db, 'prepare', function failing(sql) {
-    if (/FROM bookings WHERE user_id = \? AND kind = 'booking' AND end_at > \?/.test(sql)) throw new Error('disk I/O error');
+    if (/FROM bookings WHERE user_id = \? AND kind = 'booking' AND status IN/.test(sql)) throw new Error('disk I/O error');
     return prepare.call(this, sql);
   });
   const r = await c.get('/me');

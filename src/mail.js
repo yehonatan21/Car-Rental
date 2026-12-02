@@ -431,6 +431,23 @@ module.exports = {
   returnReminder: (b) => send(b.email, 'תזכורת: מועד החזרת הרכב מתקרב', [
     `שלום ${esc(b.first_name)},`, `יש להחזיר את הרכב עד <b>${esc(time.fmtLong(b.end_at))}</b>.`,
   ], null, { key: `return:${b.id}:${b.end_at}` }),
+  /** The car is not back 30 minutes after the booking ended (src/handover.js): to the driver and to the managers. */
+  lateReturn: (b) => Promise.all([
+    b.email && send(b.email, 'הרכב טרם הוחזר', [
+      `שלום ${esc(b.first_name)},`, `מועד החזרת הרכב היה <b>${esc(time.fmtLong(b.end_at))}</b>, והחזרתו עדיין לא נרשמה.`,
+      'אם כבר החזרת את הרכב, יש לרשום את ההחזרה (מד קילומטרים ודלק) בהזמנה. אם תתעכב/י, יש לעדכן את המנהל.',
+    ], { href: `/me/bookings/${b.id}/handover`, label: 'לרישום החזרת הרכב' }, { key: `late:${b.id}:${b.end_at}` }),
+    send(adminEmails(), `הרכב לא הוחזר בזמן: ${b.first_name ? fullName(b) : 'הזמנה #' + b.id}`, [
+      `הרכב היה צריך לחזור ב־<b>${esc(time.fmtLong(b.end_at))}</b>, והחזרתו לא נרשמה.`, vehicleLine(b),
+      b.first_name ? `<b>נהג/ת:</b> ${esc(fullName(b))} · <b>טלפון:</b> ${esc(b.phone)}` : '',
+      b.picked_up_at ? `<b>נאסף:</b> ${esc(time.fmt(b.picked_up_at))}` : 'האיסוף לא נרשם.',
+    ].filter(Boolean), { href: `/admin/bookings/${b.id}`, label: 'לפרטי ההזמנה' }, { key: `late-admins:${b.id}:${b.end_at}` }),
+  ]),
+  /** The driver reported damage when returning the car. */
+  damageReported: (b, damage) => send(adminEmails(), `דיווח על נזק ברכב: ${b.first_name ? fullName(b) : 'הזמנה #' + b.id}`, [
+    `בהחזרת הרכב ${b.first_name ? `${esc(fullName(b))} ` : ''}דיווח/ה על נזק או תקלה:`,
+    `<div style="white-space:pre-wrap">${esc(damage)}</div>`, vehicleLine(b), range(b),
+  ], { href: `/admin/bookings/${b.id}`, label: 'לפרטים ולתמונות' }, { key: `damage:${b.id}` }),
   pendingTooLong: (list, { again = false } = {}) => send(adminEmails(), again ? 'תזכורת: בקשות הזמנה עדיין לא טופלו' : 'בקשות הזמנה ממתינות זמן רב', [
     again ? 'הבקשות הבאות עדיין ממתינות, גם אחרי התזכורת הקודמת. המבקשים לא יודעים אם יקבלו את הרכב:' : 'הבקשות הבאות ממתינות לאישור זמן רב:',
     list.map((b) => `${esc(fullName(b))} – ${esc(time.fmt(b.start_at))}`).join('<br>'),
@@ -454,6 +471,11 @@ const PUSH = {
   bookingExpired: (b) => push.notify(b.user_id, { title: 'בקשת ההזמנה בוטלה', body: `לא אושרה עד מועד האיסוף · ${when(b)}`, url: '/calendar', tag: `booking-${b.id}` }),
   pickupReminder: (b) => push.notify(b.user_id, { title: 'תזכורת: איסוף הרכב מתקרב', body: when(b), url: '/me/bookings', tag: `pickup-${b.id}`, urgent: true }),
   returnReminder: (b) => push.notify(b.user_id, { title: 'תזכורת: החזרת הרכב', body: `יש להחזיר את הרכב עד ${time.fmtLong(b.end_at)}`, url: '/me/bookings', tag: `return-${b.id}`, urgent: true }),
+  lateReturn: (b) => Promise.all([
+    b.user_id && push.notify(b.user_id, { title: 'הרכב טרם הוחזר', body: `מועד ההחזרה היה ${time.fmt(b.end_at)}`, url: `/me/bookings/${b.id}/handover`, tag: `late-${b.id}`, urgent: true }),
+    push.notify(push.adminIds(), { title: 'הרכב לא הוחזר בזמן', body: `${b.first_name ? fullName(b) + ' · ' : ''}${time.fmt(b.end_at)}`, url: `/admin/bookings/${b.id}`, tag: `late-${b.id}`, urgent: true }),
+  ]),
+  damageReported: (b) => push.notify(push.adminIds(), { title: 'דיווח על נזק ברכב', body: b.first_name ? fullName(b) : `הזמנה #${b.id}`, url: `/admin/bookings/${b.id}`, tag: `damage-${b.id}` }),
   pendingTooLong: (list, { again = false } = {}) => push.notify(push.adminIds(), {
     title: again ? 'בקשות הזמנה עדיין לא טופלו' : 'בקשות הזמנה ממתינות זמן רב', body: `${list.length} בקשות ממתינות לאישור`, url: '/admin/bookings?status=pending', tag: 'pending',
   }),

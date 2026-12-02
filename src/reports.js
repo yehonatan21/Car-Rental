@@ -36,7 +36,7 @@ function usageReport(vehicleId, from, to) {
   for (let d = from; d <= to; d = time.addDays(d, 1)) days.push(d);
   const pastDays = days.filter((d) => `${d}T00:00` < until).length || 1;
 
-  const rows = db.prepare(`SELECT id, user_id, kind, status, start_at, end_at, created_at FROM bookings
+  const rows = db.prepare(`SELECT id, user_id, kind, status, start_at, end_at, created_at, returned_at, odometer_start, odometer_end FROM bookings
     WHERE vehicle_id = ? AND start_at < ? AND end_at > ?`).all(vehicleId, end, start);
   const used = rows.filter((b) => b.kind === 'booking' && ['approved', 'completed'].includes(b.status));
   const blocks = rows.filter((b) => b.kind === 'block' && b.status === 'approved');
@@ -97,6 +97,10 @@ function usageReport(vehicleId, from, to) {
     rejected,
     cancelled,
     stillWaiting: requests.filter((r) => r.status === 'pending').length,
+    // Pickup and return (src/handover.js): only bookings whose return was recorded count.
+    returnsRecorded: used.filter((b) => b.returned_at).length,
+    lateReturns: used.filter((b) => b.returned_at && b.returned_at.replace(' ', 'T').slice(0, 16) > time.addMinutes(b.end_at, 30)).length,
+    kmDriven: used.reduce((n, b) => n + (b.odometer_end != null && b.odometer_start != null ? b.odometer_end - b.odometer_start : 0), 0),
     answerMedianHours: median(answerHours) == null ? null : round(median(answerHours)),
     answerMaxHours: answerHours.length ? round(Math.max(...answerHours)) : null,
     blockedHours: round(blocks.reduce((h, b) => h + overlapHours(b.start_at, b.end_at, start, end), 0)),

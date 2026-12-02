@@ -229,7 +229,20 @@ function foreignRequest(req) {
   if (origin) return origin !== `${req.protocol}://${req.get('host')}` && origin !== PUBLIC_ORIGIN;
   return req.get('sec-fetch-site') === 'cross-site';
 }
-const discardUpload = (req) => { if (req.file) fs.rmSync(req.file.path, { force: true }); };
+// Uploads of this request. multer names them itself (random names in config.uploadsDir); a path anywhere else is
+// never opened or deleted, whatever the request did.
+const UPLOADS_DIR = path.resolve(config.uploadsDir) + path.sep;
+const uploadPath = (f) => {
+  const p = path.resolve(String(f?.path || ''));
+  return p.startsWith(UPLOADS_DIR) ? p : null;
+};
+const uploadsOf = (req) => [req.file, ...(Array.isArray(req.files) ? req.files : [])].filter(Boolean);
+const discardUpload = (req) => {
+  for (const f of uploadsOf(req)) {
+    const p = uploadPath(f);
+    if (p) fs.rmSync(p, { force: true });
+  }
+};
 
 // Text fields are cut to a sensible length (S-06): a 100,000-character name made managers' pages and e-mails huge.
 // The browser's maxlength stops typing earlier; this is for posts made without the form.
@@ -265,7 +278,7 @@ function verifyCsrf(req, res, next) {
 // The forms that upload a file (multipart): they check the token after the upload is parsed (licenseUpload & co.
 // below). A multipart request to any other address is refused: it used to skip the token check (SEC-004).
 const UPLOAD_POSTS = [/^\/register$/, /^\/me\/license$/, /^\/admin\/users\/new$/, /^\/admin\/settings\/branding$/,
-  /^\/admin\/vehicle\/documents$/, /^\/master\/clients\/[^/]+\/branding$/];
+  /^\/admin\/vehicle\/documents$/, /^\/master\/clients\/[^/]+\/branding$/, /^\/(me|admin)\/bookings\/\d+\/(pickup|return)$/];
 app.use((req, res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   // The management API is called by the master console's server with a token, never by a browser with cookies.
@@ -286,7 +299,7 @@ const upload = multer({
     filename: (req, file, cb) => cb(null, crypto.randomBytes(16).toString('hex') + ALLOWED[file.mimetype]),
   }),
   limits: { fileSize: config.uploadMaxBytes, files: 1 },
-  fileFilter: (req, file, cb) => cb(null, Boolean(ALLOWED[file.mimetype])),
+  fileFilter: (req, file, cb) => cb(null, Object.hasOwn(ALLOWED, file.mimetype)),
 });
 /**
  * The file really is what it says (SEC-008): its first bytes match its declared type. A renamed program or page is
@@ -299,16 +312,21 @@ const SIGNATURES = {
   'image/heic': (b) => b.subarray(4, 8).toString('latin1') === 'ftyp',
   'application/pdf': (b) => b.subarray(0, 5).toString('latin1') === '%PDF-',
 };
-function checkUploadType(req, res, next) {
-  if (!req.file) return next();
+function realType(file) {
+  // Only the types listed above: a declared type like "constructor" must not find a check on Object.prototype.
+  const p = uploadPath(file);
+  if (!p || !Object.hasOwn(SIGNATURES, file.mimetype)) return false;
   let head = Buffer.alloc(0);
   try {
-    const fd = fs.openSync(req.file.path, 'r');
+    const fd = fs.openSync(p, 'r');
     head = Buffer.alloc(12);
     fs.readSync(fd, head, 0, 12, 0);
     fs.closeSync(fd);
   } catch { /* unreadable: refused below */ }
-  if (SIGNATURES[req.file.mimetype]?.(head)) return next();
+  return SIGNATURES[file.mimetype](head) === true;
+}
+function checkUploadType(req, res, next) {
+  if (uploadsOf(req).every(realType)) return next();
   discardUpload(req);
   res.flash('error', 'הקובץ אינו תמונה או PDF תקינים. בחרו צילום (JPG/PNG) או קובץ PDF.');
   return res.redirect(303, sameSiteReferer(req) || '/');
@@ -316,6 +334,17 @@ function checkUploadType(req, res, next) {
 const licenseUpload = [upload.single('license'), checkUploadType, verifyCsrf];
 const documentUpload = [upload.single('document'), checkUploadType, verifyCsrf];
 const logoUpload = [upload.single('logo'), checkUploadType, verifyCsrf];
+// Pickup and return (src/handover.js): up to 4 photos of the car in one form, images only.
+const PHOTOS_MAX = 4;
+const photos = multer({
+  storage: multer.diskStorage({
+    destination: config.uploadsDir,
+    filename: (req, file, cb) => cb(null, crypto.randomBytes(16).toString('hex') + ALLOWED[file.mimetype]),
+  }),
+  limits: { fileSize: config.uploadMaxBytes, files: PHOTOS_MAX },
+  fileFilter: (req, file, cb) => cb(null, Object.hasOwn(ALLOWED, file.mimetype)), // a PDF is refused with a message (routes/handover.js)
+});
+const photoUpload = [photos.array('photos', PHOTOS_MAX), checkUploadType, verifyCsrf];
 
 const requireLogin = (req, res, next) => {
   if (req.user) return next();
@@ -361,11 +390,12 @@ if (config.master) {
   });
 }
 
-const ctx = { app, requireLogin, requireAdmin, requireRecentAuth, licenseUpload, documentUpload, logoUpload };
+const ctx = { app, requireLogin, requireAdmin, requireRecentAuth, licenseUpload, documentUpload, logoUpload, photoUpload };
 if (config.master || config.masterConsole) require('./routes/master')(ctx);
 require('./routes/manage')(ctx);
 require('./routes/public')(ctx);
 require('./routes/user')(ctx);
+require('./routes/handover')(ctx);
 require('./routes/admin')(ctx);
 require('./routes/documents')(ctx);
 
@@ -380,7 +410,8 @@ app.use((req, res) => {
 
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
-    res.flash('error', err.code === 'LIMIT_FILE_SIZE' ? `הקובץ גדול מדי (עד ${uploadLimitLabel()})` : 'שגיאה בהעלאת הקובץ');
+    res.flash('error', err.code === 'LIMIT_FILE_SIZE' ? `הקובץ גדול מדי (עד ${uploadLimitLabel()})`
+      : ['LIMIT_FILE_COUNT', 'LIMIT_UNEXPECTED_FILE'].includes(err.code) ? `אפשר לצרף עד ${PHOTOS_MAX} תמונות בכל פעם` : 'שגיאה בהעלאת הקובץ');
     return res.redirect(sameSiteReferer(req) || '/'); // only back to our own pages (SEC-011)
   }
   console.error(err);

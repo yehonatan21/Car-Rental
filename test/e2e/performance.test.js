@@ -1,21 +1,19 @@
 'use strict';
-// Fewer round trips to the database: the setup runs only when db.js changed, the session and its user come in one
+// Fewer round trips to the database: the setup runs only when a migration is new, the session and its user come in one
 // query, and every response says how long the database took (Server-Timing).
 const { db, createUser, startServer, Client } = require('../helpers');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const crypto = require('node:crypto');
 
 let srv;
 before(async () => { srv = await startServer(); });
 after(() => srv.close());
 
-test('the database remembers which setup it has, so the next start skips it', () => {
-  const v = db.prepare("SELECT value FROM app_meta WHERE key = 'schema_version'").get()?.value;
-  const expected = crypto.createHash('sha1').update(fs.readFileSync(path.join(__dirname, '../../src/db.js'))).digest('hex').slice(0, 16);
-  assert.equal(v, expected);
+test('the database records every migration it ran, so the next start runs none', () => {
+  const migrations = require('../../src/migrations');
+  const rows = db.prepare('SELECT version, name FROM schema_migrations ORDER BY version').all().map((r) => ({ ...r }));
+  assert.deepEqual(rows, migrations.map((m) => ({ version: m.version, name: m.name })));
+  assert.deepEqual(require('../../src/db').schemaVersion(), { applied: migrations.at(-1).version, latest: migrations.at(-1).version });
 });
 
 test('Server-Timing: database time, number of queries and total time', async () => {

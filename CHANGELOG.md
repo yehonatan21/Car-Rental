@@ -4,6 +4,32 @@ What changed in each release of the car rental app (every client site and the ma
 Releases follow the numbers in [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md); each one is tagged `vX.Y.Z` on `main`,
 which deploys every site at once.
 
+## 2.4.0 (02/12/2026)
+
+Release plan R4 (pickup and return) and R5.1–R5.3 (structure).
+
+### Added
+- **Pickup and return of the car.** From an hour before a booking starts, the driver records the pickup (odometer,
+  fuel, up to 4 photos, damage already there) and, at the end, the return (the same, and any damage to report), from
+  "my bookings" or the personal area, phone first. A car picked up stays out until its return is recorded and can't be
+  cancelled. 30 minutes late: an e-mail and a phone notification to the driver and to the managers, once. Damage
+  reported at the return goes to the managers. The booking's page shows everything, with the photos; a manager can
+  record a return there. The dashboard lists the cars out and late; the reports add distance driven and late returns.
+- **Setting "every booking must be returned"** (Settings → Bookings and reminders, off by default): bookings never
+  picked up also stay open until a return is recorded, and are reported late like the others.
+- Photos of the car are kept a year after the return, and deleted at once with the driver's account (docs/privacy.md).
+- Pickup and return forms: at most 20 submissions per person in 15 minutes, refused before any photo is received.
+- Uploads: file types are looked up only among the accepted ones, and only files inside the uploads folder are opened
+  or deleted (CodeQL).
+- **Code scanning** (CodeQL) on every push, pull request and weekly.
+
+### Changed (no visible change)
+- **Numbered migrations** (`src/migrations`, recorded in `schema_migrations`) replace the fingerprint of `src/db.js`.
+  An existing database runs 001 (the previous setup, idempotent) once and is marked as being at it; a current one
+  still makes a single query at start. A new setting needs no migration (missing settings read as their default).
+- **The manager's and the console's routes are split by area**: `src/routes/admin/` and `src/routes/master/`, one
+  file per area, code moved unchanged.
+
 ## 2.3.2 (01/12/2026)
 
 ### Security

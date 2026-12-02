@@ -824,3 +824,17 @@ mark.placeholder { background: var(--warning-soft); color: var(--warning); paddi
 .mon-errors-head .section-title { margin: 0; }
 .mon-error-top { display: flex; align-items: flex-start; justify-content: space-between; gap: .6rem; }
 .mon-error-top form { flex: none; }
+
+/* Pickup and return (src/views/handover.js): the fuel gauge as five large buttons, and the photos as thumbnails. */
+.fuel-choice { border: 0; padding: 0; margin: 0 0 .9rem; }
+.fuel-choice legend { font-weight: 500; margin-bottom: .35rem; padding: 0; }
+.choice-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: .35rem; }
+.choice { position: relative; cursor: pointer; }
+.choice input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.choice span { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: .3rem; text-align: center;
+  font-size: .9rem; line-height: 1.2; border: 1.5px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); }
+.choice input:checked + span { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-soft-ink); font-weight: 600; }
+.choice input:focus-visible + span { box-shadow: var(--ring); }
+.photo-row { display: flex; flex-wrap: wrap; gap: .4rem; }
+.photo-row img { display: block; width: 96px; height: 72px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+@media (max-width: 380px) { .choice span { font-size: .8rem; } }

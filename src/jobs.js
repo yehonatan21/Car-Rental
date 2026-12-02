@@ -5,6 +5,7 @@ const bookings = require('./bookings');
 const mail = require('./mail');
 const time = require('./time');
 const storage = require('./storage');
+const handover = require('./handover');
 const { mapLimit, mailConcurrency } = require('./pool');
 
 const withUser = `SELECT b.*, u.first_name, u.last_name, u.email, v.plate, v.make, v.model
@@ -59,6 +60,10 @@ async function runJobs({ by = 'timer' } = {}) {
     AND b.start_at <= ? AND b.end_at > ? AND b.end_at <= ?`).all(now, now, time.addMinutes(now, s.return_reminder_hours * 60));
   summary.reminders += await sendEach(returns, mail.returnReminder, 'UPDATE bookings SET return_reminded = 1 WHERE id = ? AND return_reminded = 0');
 
+  // Cars not back 30 minutes after their booking ended (src/handover.js): the driver and the managers, once each.
+  const late = handover.dueLateAlerts(now);
+  summary.late = await sendEach(late, mail.lateReturn, 'UPDATE bookings SET late_alerted = 1 WHERE id = ? AND late_alerted = 0');
+
   const staleBefore = time.addMinutes(now, -s.pending_alert_hours * 60).replace('T', ' ');
   const stale = db.prepare(`${withUser} WHERE b.status = 'pending' AND b.pending_alerted = 0 AND b.created_at <= ?`).all(staleBefore)
     .filter((b) => claim('UPDATE bookings SET pending_alerted = 1 WHERE id = ? AND pending_alerted = 0', b.id));
@@ -99,6 +104,7 @@ async function runJobs({ by = 'timer' } = {}) {
     require('./db').forgetIdentifiers(u);
     audit(null, 'user.pending_expired', 'user', u.id, '90 ימים בלי אישור או דחייה');
   }
+  handover.purgeOldPhotos(); // pickup and return photos: a year after the return (docs/privacy.md)
   // The action log keeps two years.
   db.prepare('DELETE FROM audit_log WHERE at < ?').run(time.stamp(new Date(Date.now() - 730 * 86400000)));
 

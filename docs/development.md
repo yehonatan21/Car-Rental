@@ -70,16 +70,19 @@ npm run tunnel                                 # בחלון נוסף, כשהאפ
 src/
   server.js        Express: אבטחה (CSP, CSRF, בדיקת קבצים), סשנים, משימות מתוזמנות
   config.js        משתני סביבה
-  db.js            סכמה, הגדרות, נהלים (ההקמה רצה רק כשהקובץ השתנה)
+  db.js            מסד הנתונים, הגדרות, נהלים; מריץ את ה־migrations החדשים בהפעלה
+  migrations/      מבנה המסד: 001_initial, 002_booking_handover, … (הכללים ב־migrations/index.js)
   driver.js        node:sqlite מקומי, או libsql מול Turso, באותו ממשק
   bookings.js      כללי ההזמנה: חפיפות, זמן התארגנות, רכב בטיפול, אישור (ואישור אוטומטי)
+  handover.js      איסוף והחזרה: קילומטרים, דלק, תמונות, נזקים, החזרות באיחור
   auth.js          סיסמאות, סשנים, קודים חד־פעמיים, הגבלת ניסיונות
   mail.js          תבניות המייל ותור השליחה החוזרת (mail_outbox)
   jobs.js          תזכורות, התראות, תוקף רישיונות, ניקוי, שליחה חוזרת
   master.js        מרכז הניהול: רשימת הלקוחות והחיבור לכל אתר
   provision.js     יצירת מסד נתונים ופרויקט Vercel ללקוח
   timing.js        Server-Timing ורישום בקשות איטיות
-  routes/          public, user, admin, documents, manage (API לאתר לקוח), master (מרכז הניהול)
+  routes/          public, user, handover, documents, manage (API לאתר לקוח);
+                   admin/ ו־master/ (מרכז הניהול): קובץ לכל אזור, ו־index.js שרושם אותם
   views/           תבניות HTML (escaping אוטומטי), יומן, שמות הפעולות ביומן
 public/            CSS ו־JS (שיפורים בלבד: הכל עובד גם בלי JavaScript)
 scripts/           seed, create-admin, new-client, tunnel, vercel-ignore-build

@@ -205,3 +205,25 @@ test('reports: distance driven and late returns, from the recorded returns', asy
   assert.ok(r.lateReturns >= 1);
   assert.match((await admin.get('/admin/settings?tab=reports&period=7')).text, /ק״מ שנסעו[\s\S]*החזרות באיחור/);
 });
+
+test('a declared file type that names a built-in (e.g. "constructor") is refused, not taken as a check', async () => {
+  const { u, c } = await driver('proto@handover.test');
+  const id = booking(u, 10, 60);
+  for (const type of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+    const r = await c.post(`/me/bookings/${id}/pickup`, form({ odometer: '10', fuel: '25' },
+      [{ blob: new Blob(['<html><script>alert(1)</script>'], { type }), name: 'x.html' }]), `/me/bookings/${id}/handover`);
+    assert.equal(r.status, 303, type);
+    assert.equal(handover.photos(id).length, 0, `${type}: nothing stored`);
+  }
+});
+
+test('a license upload whose declared type names a built-in is refused too', async () => {
+  const { u, c } = await driver('proto-license@handover.test');
+  for (const type of ['constructor', '__proto__']) {
+    const fd = new FormData();
+    fd.set('license_expiry', time.addDays(time.today(), 700));
+    fd.set('license', new Blob(['<html><script>alert(1)</script>'], { type }), 'x.html');
+    await c.post('/me/license', fd, '/me/license');
+    assert.equal(db.prepare('SELECT pending_license_file FROM users WHERE id = ?').get(u.id).pending_license_file, null, type);
+  }
+});

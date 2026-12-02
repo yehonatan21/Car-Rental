@@ -229,8 +229,20 @@ function foreignRequest(req) {
   if (origin) return origin !== `${req.protocol}://${req.get('host')}` && origin !== PUBLIC_ORIGIN;
   return req.get('sec-fetch-site') === 'cross-site';
 }
+// Uploads of this request. multer names them itself (random names in config.uploadsDir); a path anywhere else is
+// never opened or deleted, whatever the request did.
+const UPLOADS_DIR = path.resolve(config.uploadsDir) + path.sep;
+const uploadPath = (f) => {
+  const p = path.resolve(String(f?.path || ''));
+  return p.startsWith(UPLOADS_DIR) ? p : null;
+};
 const uploadsOf = (req) => [req.file, ...(Array.isArray(req.files) ? req.files : [])].filter(Boolean);
-const discardUpload = (req) => { for (const f of uploadsOf(req)) fs.rmSync(f.path, { force: true }); };
+const discardUpload = (req) => {
+  for (const f of uploadsOf(req)) {
+    const p = uploadPath(f);
+    if (p) fs.rmSync(p, { force: true });
+  }
+};
 
 // Text fields are cut to a sensible length (S-06): a 100,000-character name made managers' pages and e-mails huge.
 // The browser's maxlength stops typing earlier; this is for posts made without the form.
@@ -287,7 +299,7 @@ const upload = multer({
     filename: (req, file, cb) => cb(null, crypto.randomBytes(16).toString('hex') + ALLOWED[file.mimetype]),
   }),
   limits: { fileSize: config.uploadMaxBytes, files: 1 },
-  fileFilter: (req, file, cb) => cb(null, Boolean(ALLOWED[file.mimetype])),
+  fileFilter: (req, file, cb) => cb(null, Object.hasOwn(ALLOWED, file.mimetype)),
 });
 /**
  * The file really is what it says (SEC-008): its first bytes match its declared type. A renamed program or page is
@@ -301,14 +313,17 @@ const SIGNATURES = {
   'application/pdf': (b) => b.subarray(0, 5).toString('latin1') === '%PDF-',
 };
 function realType(file) {
+  // Only the types listed above: a declared type like "constructor" must not find a check on Object.prototype.
+  const p = uploadPath(file);
+  if (!p || !Object.hasOwn(SIGNATURES, file.mimetype)) return false;
   let head = Buffer.alloc(0);
   try {
-    const fd = fs.openSync(file.path, 'r');
+    const fd = fs.openSync(p, 'r');
     head = Buffer.alloc(12);
     fs.readSync(fd, head, 0, 12, 0);
     fs.closeSync(fd);
   } catch { /* unreadable: refused below */ }
-  return Boolean(SIGNATURES[file.mimetype]?.(head));
+  return SIGNATURES[file.mimetype](head) === true;
 }
 function checkUploadType(req, res, next) {
   if (uploadsOf(req).every(realType)) return next();
@@ -327,7 +342,7 @@ const photos = multer({
     filename: (req, file, cb) => cb(null, crypto.randomBytes(16).toString('hex') + ALLOWED[file.mimetype]),
   }),
   limits: { fileSize: config.uploadMaxBytes, files: PHOTOS_MAX },
-  fileFilter: (req, file, cb) => cb(null, Boolean(ALLOWED[file.mimetype])), // a PDF is refused with a message (routes/handover.js)
+  fileFilter: (req, file, cb) => cb(null, Object.hasOwn(ALLOWED, file.mimetype)), // a PDF is refused with a message (routes/handover.js)
 });
 const photoUpload = [photos.array('photos', PHOTOS_MAX), checkUploadType, verifyCsrf];
 

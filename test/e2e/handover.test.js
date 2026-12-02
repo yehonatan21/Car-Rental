@@ -193,3 +193,15 @@ test('photos go with the user who is deleted, and a year after the return', asyn
   assert.equal(storedFile(q.file), null);
   assert.equal(handover.photos(old).length, 0);
 });
+
+test('reports: distance driven and late returns, from the recorded returns', async () => {
+  const { u, c } = await driver('report@handover.test');
+  const id = booking(u, 10, 60);
+  await c.post(`/me/bookings/${id}/pickup`, form({ odometer: '2000', fuel: '100' }), `/me/bookings/${id}/handover`);
+  await c.post(`/me/bookings/${id}/return`, form({ odometer: '2150', fuel: '50' }), `/me/bookings/${id}/handover`);
+  db.prepare('UPDATE bookings SET start_at = ?, end_at = ? WHERE id = ?').run(time.addMinutes(time.now(), -120), time.addMinutes(time.now(), -45), id); // due 45 minutes ago
+  const r = require('../../src/reports').usageReport(1, time.addDays(time.today(), -6), time.today());
+  assert.ok(r.kmDriven >= 150);
+  assert.ok(r.lateReturns >= 1);
+  assert.match((await admin.get('/admin/settings?tab=reports&period=7')).text, /ק״מ שנסעו[\s\S]*החזרות באיחור/);
+});

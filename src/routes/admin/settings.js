@@ -369,6 +369,8 @@ ${pageTabs(SETTINGS_TABS, 'חלקי ההגדרות', tab)}
   ${stat(r.bookings, 'הזמנות', r.averageHours ? `ממוצע ${r.averageHours} שעות` : '')}
   ${stat(r.idleDays, 'ימים בלי שימוש', `מתוך ${r.pastDays}`)}
   ${stat(hoursLabel(r.answerMedianHours), 'זמן מענה לבקשה (חציון)', r.answerMaxHours == null ? '' : `הארוך ביותר: ${hoursLabel(r.answerMaxHours)}`)}
+  ${r.returnsRecorded ? html`${stat(r.kmDriven.toLocaleString('he-IL'), 'ק״מ שנסעו', `לפי ${r.returnsRecorded} החזרות שנרשמו`)}
+  ${stat(r.lateReturns, 'החזרות באיחור', 'יותר מ־30 דקות אחרי המועד')}` : ''}
 </div>
 <div class="grid2">
   <section class="card">

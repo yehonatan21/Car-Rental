@@ -269,3 +269,45 @@ test('database size: the plain PRAGMAs when the PRAGMA functions are refused, an
   assert.equal(r.status, 200);
   assert.equal(r.data.metrics.db.sizeBytes, null, 'no size, and the rest of the status still answers');
 });
+
+test('requests with nothing in them, or less than expected: each answered plainly', async () => {
+  process.env.MANAGE_TOKEN = TOKEN;
+  // Branding: no body changes nothing; the default colour is no override; an empty colour clears it; a logo whose data
+  // decodes to nothing is refused.
+  assert.equal((await api('POST', '/api/manage/branding')).status, 200);
+  await api('POST', '/api/manage/branding', { brand_color: '#123456' });
+  await api('POST', '/api/manage/branding', { brand_color: null, contact_phone: null });
+  assert.equal(brand().stored.brand_color ?? '', '', 'an empty colour clears the override');
+  assert.equal(brand().stored.contact_phone ?? '', '');
+  await api('POST', '/api/manage/branding', { brand_color: require('../../src/brand').DEFAULT_COLOR });
+  assert.equal(brand().stored.brand_color ?? '', '', 'the default colour is no override');
+  const empty = await api('POST', '/api/manage/branding', { logo: { type: 'image/png', data: '====' } });
+  assert.equal(empty.status, 400);
+  assert.match(empty.data.message, /גדול מדי/);
+
+  // Managers and sign-in links need an address.
+  assert.equal((await api('POST', '/api/manage/admins')).status, 400);
+  assert.equal((await api('POST', '/api/manage/login-link')).status, 400);
+  // A sign-in link without its token.
+  const sso = await fetch(`${srv.base}/manage/sso`, { redirect: 'manual' });
+  assert.equal(sso.status, 400);
+
+  // Users: the whole list without a search; an unknown one; a new password with nothing typed.
+  const u = createUser({ email: 'list@manage.test' });
+  const all = await api('GET', '/api/manage/users');
+  assert.ok(all.data.users.some((x) => x.email === 'list@manage.test'));
+  assert.equal((await api('GET', '/api/manage/users/999999')).status, 404);
+  assert.equal((await api('POST', '/api/manage/users/999999/password', { password: 'Quiet-River-Stone-8' })).status, 404);
+  assert.equal((await api('POST', `/api/manage/users/${u.id}/password`)).status, 400);
+
+  // Suspending with no message shows the default text, and no contact line when there is none; no body resumes.
+  await api('POST', '/api/manage/branding', { contact_phone: '', contact_email: '' });
+  await api('POST', '/api/manage/suspend', { suspended: true });
+  const page = await fetch(`${srv.base}/login`);
+  assert.equal(page.status, 503);
+  const text = await page.text();
+  assert.match(text, /האתר אינו זמין כרגע/);
+  assert.doesNotMatch(text, /ליצירת קשר/);
+  await api('POST', '/api/manage/suspend');
+  assert.equal((await fetch(`${srv.base}/login`)).status, 200);
+});

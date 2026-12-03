@@ -74,3 +74,11 @@ test('the main admin from ADMIN_EMAIL always stays an admin of the site that hos
   require('../../src/bootstrap').ensureAdminFromEnv();
   assert.equal(db.prepare('SELECT role FROM users WHERE id = ?').get(id).role, 'admin');
 });
+
+test('inside a site: the console\'s own admin pages lead to the site\'s managers, for a form post too; settings has no link to them', async () => {
+  const r = await main.post('/master/admins', { email: 'x@site.test', first_name: 'x' }, '/master/settings');
+  assert.equal(r.status, 303);
+  assert.equal(r.location, '/admin/users?role=admin');
+  const settings = (await main.get('/master/settings?tab=signin')).text;
+  assert.doesNotMatch(settings, /href="\/master\/admins"/);
+});

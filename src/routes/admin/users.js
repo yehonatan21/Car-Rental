@@ -157,7 +157,7 @@ ${pager(req, p)}
     // Two separate messages: "this e-mail already has an account" (sign in instead) is a different problem from
     // "this ID number belongs to another account".
     // The admin may see that account: link to it (users of this site only; every site has its own database).
-    const existing = (u, what) => html`${what} כבר שייך/ת למשתמש/ת באתר הזה: <a href="/admin/users/${u.id}">${fullName(u)}</a> (${USER_STATUS[u.status] || u.status}). אפשר לפתוח ולעדכן את החשבון הקיים.`;
+    const existing = (u, what) => html`${what} כבר שייך/ת למשתמש/ת באתר הזה: <a href="/admin/users/${u.id}">${fullName(u)}</a> (${USER_STATUS[u.status]}). אפשר לפתוח ולעדכן את החשבון הקיים.`;
     const byEmail = db.prepare('SELECT * FROM users WHERE email = ?').get(v.email);
     const byId = !byEmail && validIsraeliId(v.id_number) && db.prepare('SELECT * FROM users WHERE id_number = ?').get(v.id_number);
     if (byEmail) errors.push(fieldError('email', existing(byEmail, 'כתובת הדואר האלקטרוני הזו')));

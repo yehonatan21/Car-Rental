@@ -322,10 +322,11 @@ ${isAdmin ? entries.filter((e) => e.dialogShown).map((e) => bookingDialog(req, e
   function spanLabel(hours) {
     const mins = Math.round(hours * 60);
     const d = Math.floor(mins / 1440); const h = Math.floor((mins % 1440) / 60); const m = mins % 60;
-    return [d && (d === 1 ? 'יום' : `${d} ימים`), h && (h === 1 ? 'שעה' : `${h} שעות`), m && `${m} דקות`].filter(Boolean).join(' ו־') || '—';
+    // Booking times are whole minutes, so there is always at least one part.
+    return [d && (d === 1 ? 'יום' : `${d} ימים`), h && (h === 1 ? 'שעה' : `${h} שעות`), m && `${m} דקות`].filter(Boolean).join(' ו־');
   }
 
-  /** The details of a booking in a window over the calendar (admins), with approve / reject for a pending request. */
+  /** A request waiting for a decision, in a window over the calendar (admins), with approve / reject (only these open one). */
   function bookingDialog(req, b, back) {
     const hours = time.hoursBetween(b.start_at, b.end_at);
     return html`<dialog class="ev-dialog" id="${b.dialog}" aria-labelledby="${b.dialog}-t">
@@ -341,7 +342,7 @@ ${isAdmin ? entries.filter((e) => e.dialogShown).map((e) => bookingDialog(req, e
   ${b.purpose ? html`<p><b>מטרה:</b> ${b.purpose}</p>` : ''}
   ${b.notes ? html`<p><b>הערות:</b> ${b.notes}</p>` : ''}
   <div class="ev-dialog-actions">
-    ${b.status === 'pending' ? decisionButtons(req, b, back, { note: true, size: '' }) : ''}
+    ${decisionButtons(req, b, back, { note: true, size: '' })}
     <a class="btn btn-light" href="/admin/bookings/${b.id}">פרטים מלאים</a>
   </div>
 </dialog>`;

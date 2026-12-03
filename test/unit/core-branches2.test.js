@@ -126,7 +126,7 @@ test('phone notifications: devices named, subscriptions that are not, odd messag
   ecdh.generateKeys();
   assert.ok(push.subscribe(u.id, { endpoint: 'https://push.example.com/dev1', keys: { p256dh: ecdh.getPublicKey('base64url'), auth: crypto.randomBytes(16).toString('base64url') } }));
   const realFetch = globalThis.fetch;
-  t.mock.method(globalThis, 'fetch', async (url, opts) => (String(url).startsWith('https://push.example.com') ? new Response('', { status: 500 }) : realFetch(url, opts)));
+  t.mock.method(globalThis, 'fetch', async (url, opts) => (new URL(String(url)).host === 'push.example.com' ? new Response('', { status: 500 }) : realFetch(url, opts)));
   t.mock.method(console, 'warn', () => {});
   const from = config.mailFrom;
   config.mailFrom = 'no-address';
@@ -235,12 +235,14 @@ test('the database: an unknown setting, a start the database interrupts, and sto
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'car-db-again-'));
   const driver = require('../../src/driver');
   const dbFile = config.dbFile;
+  const savedDatabase = config.database;
   t.mock.method(console, 'warn', () => {});
   t.mock.method(console, 'log', () => {});
   try {
     const open = driver.openDatabase;
     let interrupted = 0;
     const d = fresh('../../src/db', () => {
+      config.database = { ...savedDatabase, url: '' }; // a local file, also when the suite runs against a hosted database
       config.dbFile = path.join(dir, 'again.db');
       t.mock.method(driver, 'openDatabase', () => {
         const conn = open();
@@ -254,11 +256,12 @@ test('the database: an unknown setting, a start the database interrupts, and sto
     });
     assert.equal(interrupted, 2, 'tried again after the interruption');
     d.db.exec("DELETE FROM app_meta WHERE key = 'db_id'");
-    const again = fresh('../../src/db', () => { config.dbFile = path.join(dir, 'again.db'); });
+    const again = fresh('../../src/db', () => { config.database = { ...savedDatabase, url: '' }; config.dbFile = path.join(dir, 'again.db'); });
     again.db.exec('DROP TABLE app_meta');
     assert.equal(again.storageInfo().id, undefined, 'no id recorded, and no table to read it from');
   } finally {
     config.dbFile = dbFile;
+    config.database = savedDatabase;
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -444,6 +447,7 @@ test('the last details, pinned so they never depend on the clock or the order of
   const driver = require('../../src/driver');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'car-db-giveup-'));
   const dbFile = config.dbFile;
+  const savedDatabase = config.database;
   t.mock.method(console, 'warn', () => {});
   try {
     for (const [message, tries] of [['SQLite error: interrupted', 3], ['no such table: nowhere', 1]]) {
@@ -454,12 +458,13 @@ test('the last details, pinned so they never depend on the clock or the order of
         conn.exec = (sql) => { if (/schema_migrations/.test(sql)) { n++; throw new Error(message); } return conn.constructor.prototype.exec.call(conn, sql); };
         return conn;
       });
-      assert.throws(() => fresh('../../src/db', () => { config.dbFile = path.join(dir, `giveup-${tries}.db`); }), new RegExp(message));
+      assert.throws(() => fresh('../../src/db', () => { config.database = { ...savedDatabase, url: '' }; config.dbFile = path.join(dir, `giveup-${tries}.db`); }), new RegExp(message));
       assert.equal(n, tries, message);
       mock.mock.restore();
     }
   } finally {
     config.dbFile = dbFile;
+    config.database = savedDatabase;
     fs.rmSync(dir, { recursive: true, force: true });
   }
 

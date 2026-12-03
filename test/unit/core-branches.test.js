@@ -19,17 +19,14 @@ test('auth: a hashing failure, a session whose account is gone, a missing code, 
   await assert.rejects(auth.hashPasswordAsync('x'), /out of memory/);
   crypto.scrypt.mock.restore();
 
-  const u = createUser({ email: 'gone@core.test' });
-  const token = 'session-token-gone';
-  db.prepare('INSERT INTO sessions (token_hash, user_id, csrf, expires_at) VALUES (?, ?, ?, ?)').run(auth.sha256(token), u.id, 'c', Date.now() + 60000);
-  db.exec('PRAGMA foreign_keys = OFF'); // an older database without cascading deletes
-  try {
-    db.prepare('DELETE FROM users WHERE id = ?').run(u.id);
-    assert.equal(auth.loadSessionAndUser({ cookies: { [auth.COOKIE]: token } }).state, 'no-user');
-  } finally {
-    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(u.id);
-    db.exec('PRAGMA foreign_keys = ON');
-  }
+  // A session whose account is gone (an older database without cascading deletes): the row as such a database returns it.
+  const prepare = db.prepare;
+  t.mock.method(db, 'prepare', function orphan(sql) {
+    if (!/FROM sessions s LEFT JOIN users u/.test(sql)) return prepare.call(this, sql);
+    return { get: () => ({ s_user_id: 999999, s_csrf: 'c', s_expires_at: Date.now() + 60000, s_auth_at: null, id: null, email: null }) };
+  });
+  assert.equal(auth.loadSessionAndUser({ cookies: { [auth.COOKIE]: 'any-token' } }).state, 'no-user');
+  db.prepare.mock.restore();
 
   const c = createUser({ email: 'code@core.test' });
   auth.createLoginCode(c.id);

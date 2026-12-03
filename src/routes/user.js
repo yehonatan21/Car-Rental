@@ -156,7 +156,7 @@ ${pushCard(req, u)}
 <div class="grid2">
   <section class="card">
     <h2 class="section-title">${icon('clock')} ${next ? 'הזמנות נוספות' : 'ההזמנות הקרובות'}</h2>
-    ${upcoming.length > 1 || (!next && upcoming.length) ? html`<ul class="plain upcoming">${upcoming.slice(next ? 1 : 0).map((b) => html`<li>
+    ${upcoming.length > 1 ? html`<ul class="plain upcoming">${upcoming.slice(1).map((b) => html`<li>
       <span class="date-chip"><b>${time.fmt(b.start_at).slice(0, 5)}</b><small>${time.HE_DAYS[time.parse(b.start_at).getDay()]}</small></span>
       <span class="when">${time.fmt(b.start_at).slice(11)} – ${time.fmt(b.end_at)}<br><small class="muted">${b.purpose || 'ללא מטרה'}</small></span>
       ${bookingBadge(b.status)}</li>`)}</ul>`

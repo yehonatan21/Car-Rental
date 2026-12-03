@@ -104,7 +104,7 @@ function usageReport(vehicleId, from, to) {
     answerMedianHours: median(answerHours) == null ? null : round(median(answerHours)),
     answerMaxHours: answerHours.length ? round(Math.max(...answerHours)) : null,
     blockedHours: round(blocks.reduce((h, b) => h + overlapHours(b.start_at, b.end_at, start, end), 0)),
-    topUsers: [...top.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, h]) => ({ id, name: names[id] || `#${id}`, hours: round(h) })),
+    topUsers: [...top.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, h]) => ({ id, name: names[id], hours: round(h) })) // a member with bookings can't be deleted before them,
   };
 }
 

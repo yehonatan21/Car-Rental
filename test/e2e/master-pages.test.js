@@ -322,3 +322,30 @@ test('a new console admin whose invitation could not be e-mailed, and the main a
     config.google.clientSecret = null;
   }
 });
+
+test('the scheduled run tells the health check which sites did not run their jobs', async (t) => {
+  const http = require('node:http');
+  const pings = [];
+  const hc = http.createServer((req, res) => { let b = ''; req.on('data', (d) => { b += d; }); req.on('end', () => { pings.push({ url: req.url, body: b }); res.end('ok'); }); });
+  await new Promise((r) => hc.listen(0, '127.0.0.1', r));
+  process.env.CRON_SECRET = 'cron-pages';
+  process.env.HEALTHCHECK_URL = `http://127.0.0.1:${hc.address().port}/ping`;
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'warn', () => {});
+  try {
+    master.add({ slug: 'ok', name: 'ok', url: site('ok.example.com', status(), { 'POST /api/manage/run-jobs': [200, { ok: true, reminders: 0 }] }) });
+    master.add({ slug: 'broken', name: 'broken', url: site('broken.example.com', status(), { 'POST /api/manage/run-jobs': [500, { message: 'boom' }] }) });
+    const r = await realFetch(`${srv.base}/internal/cron`, { headers: { authorization: 'Bearer cron-pages' } });
+    assert.equal(r.status, 200);
+    assert.equal(pings.at(-1).url, '/ping/fail');
+    assert.match(pings.at(-1).body, /did not run their jobs: broken/);
+    master.remove('broken');
+    await realFetch(`${srv.base}/internal/cron`, { headers: { authorization: 'Bearer cron-pages' } });
+    assert.equal(pings.at(-1).url, '/ping');
+    assert.match(pings.at(-1).body, /1 sites ran their jobs/);
+  } finally {
+    delete process.env.CRON_SECRET;
+    delete process.env.HEALTHCHECK_URL;
+    hc.close();
+  }
+});

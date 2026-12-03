@@ -82,3 +82,17 @@ test('inside a site: the console\'s own admin pages lead to the site\'s managers
   const settings = (await main.get('/master/settings?tab=signin')).text;
   assert.doesNotMatch(settings, /href="\/master\/admins"/);
 });
+
+test('inside a site, the scheduled run also runs the client sites\' jobs, without the console\'s e-mail alerts', async (t) => {
+  process.env.CRON_SECRET = 'cron-in-site';
+  t.mock.method(console, 'log', () => {});
+  try {
+    const r = await fetch(`${srv.base}/internal/cron`, { headers: { authorization: 'Bearer cron-in-site' } });
+    assert.equal(r.status, 200);
+    const body = await r.json();
+    assert.ok(Array.isArray(body.sites));
+    assert.equal(body.monitoring, undefined, 'the alerts are the dedicated console\'s');
+  } finally {
+    delete process.env.CRON_SECRET;
+  }
+});

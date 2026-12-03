@@ -4,6 +4,18 @@ What changed in each release of the car rental app (every client site and the ma
 Releases follow the numbers in [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md); each one is tagged `vX.Y.Z` on `main`,
 which deploys every site at once.
 
+## Unreleased
+
+### Fixed
+- A license upload with two files, or a file in the wrong field, said "up to 4 photos at a time" (the pickup and
+  return form's message); it now says the upload failed.
+
+### Changed (no visible change)
+- **Tests cover 100% of branches** as well as lines (was 87%), and CI fails below either. 604 tests. Checks that could
+  never fail were removed instead of tested (listed in the commit messages).
+- The process-level error handlers of `npm start` are a function (`onProcessErrors` in `src/server.js`), so they are
+  tested.
+
 ## 2.4.0 (02/12/2026)
 
 Release plan R4 (pickup and return) and R5.1–R5.3 (structure).

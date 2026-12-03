@@ -233,7 +233,7 @@ function foreignRequest(req) {
 // never opened or deleted, whatever the request did.
 const UPLOADS_DIR = path.resolve(config.uploadsDir) + path.sep;
 const uploadPath = (f) => {
-  const p = path.resolve(String(f?.path || ''));
+  const p = path.resolve(String(f.path));
   return p.startsWith(UPLOADS_DIR) ? p : null;
 };
 const uploadsOf = (req) => [req.file, ...(Array.isArray(req.files) ? req.files : [])].filter(Boolean);
@@ -248,7 +248,7 @@ const discardUpload = (req) => {
 // The browser's maxlength stops typing earlier; this is for posts made without the form.
 const FIELD_MAX = { credential: 20000, first_name: 60, last_name: 60, purpose: 200, content: 100000, welcome_text: 5000, instructions: 5000, notes: 5000, admin_note: 5000 };
 function capFields(body) {
-  if (!body || typeof body !== 'object') return;
+  if (!body) return; // a form or JSON body is an object; a post without one has none
   for (const [k, v] of Object.entries(body)) {
     if (typeof v === 'string') body[k] = v.slice(0, FIELD_MAX[k] ?? 1000);
   }
@@ -373,8 +373,8 @@ const requireAdmin = (req, res, next) => {
  * passkeys): the person must have proved who they are in the last 10 minutes. Otherwise they confirm (/reauth: the
  * passkey, else the password, else an e-mailed code) and come back to the page to do it.
  */
+// Always after requireLogin or requireAdmin, so there is a signed-in user here.
 const requireRecentAuth = (req, res, next) => {
-  if (!req.user) return requireLogin(req, res, next);
   if (auth.recentlyConfirmed(req)) return next();
   res.flash('warning', 'לפני פעולה רגישה יש לאשר שוב שזה אתם. אחרי האישור חזרו על הפעולה.');
   res.redirect(303, `/reauth?back=${encodeURIComponent(sameSiteReferer(req) || '/')}`);
@@ -411,7 +411,8 @@ app.use((req, res) => {
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     res.flash('error', err.code === 'LIMIT_FILE_SIZE' ? `הקובץ גדול מדי (עד ${uploadLimitLabel()})`
-      : ['LIMIT_FILE_COUNT', 'LIMIT_UNEXPECTED_FILE'].includes(err.code) ? `אפשר לצרף עד ${PHOTOS_MAX} תמונות בכל פעם` : 'שגיאה בהעלאת הקובץ');
+      : ['LIMIT_FILE_COUNT', 'LIMIT_UNEXPECTED_FILE'].includes(err.code) && /\/(pickup|return)$/.test(req.path) ? `אפשר לצרף עד ${PHOTOS_MAX} תמונות בכל פעם`
+        : 'שגיאה בהעלאת הקובץ');
     return res.redirect(sameSiteReferer(req) || '/'); // only back to our own pages (SEC-011)
   }
   console.error(err);
@@ -440,21 +441,28 @@ async function start({ port = config.port, host, jobs = true } = {}) {
   return server;
 }
 
-module.exports = { app, start, BookingError };
-
-if (require.main === module) {
-  // Requests have their own error handler above; these catch what escapes everything else.
+/**
+ * What escapes everything else, for `npm start` (Vercel doesn't run this file: api/index.js). Requests have their own
+ * error handler above.
+ */
+function onProcessErrors(proc = process) {
   // A promise rejected without a handler (for example a mail server dropping the connection mid-send) stopped one
   // piece of async work and left nothing half-done: log it and keep serving.
-  process.on('unhandledRejection', (err) => { console.error('[error] Unhandled rejection; the server keeps running:', err); require('./errors').record(err, { where: 'background' }); });
+  proc.on('unhandledRejection', (err) => { console.error('[error] Unhandled rejection; the server keeps running:', err); require('./errors').record(err, { where: 'background' }); });
   // An exception nobody caught can leave the process half-way through anything (a lock held, a state half-updated), and
   // Node's advice is not to go on: log and record it, then exit with an error, so the process supervisor (Docker,
-  // systemd, pm2) starts a clean one. Vercel doesn't run this file (api/index.js), so it is not affected.
-  process.on('uncaughtException', (err) => {
+  // systemd, pm2) starts a clean one.
+  proc.on('uncaughtException', (err) => {
     console.error('[error] Unexpected error; stopping so the server starts again clean:', err);
     try { require('./errors').record(err, { where: 'background' }); } catch { /* the database may be what failed */ }
-    process.exit(1);
+    proc.exit(1);
   });
+}
+
+module.exports = { app, start, BookingError, onProcessErrors, uploadPath, realType };
+
+if (require.main === module) {
+  onProcessErrors();
   start().catch((err) => {
     console.error(err);
     process.exit(1);

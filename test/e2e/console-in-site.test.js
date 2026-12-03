@@ -74,3 +74,25 @@ test('the main admin from ADMIN_EMAIL always stays an admin of the site that hos
   require('../../src/bootstrap').ensureAdminFromEnv();
   assert.equal(db.prepare('SELECT role FROM users WHERE id = ?').get(id).role, 'admin');
 });
+
+test('inside a site: the console\'s own admin pages lead to the site\'s managers, for a form post too; settings has no link to them', async () => {
+  const r = await main.post('/master/admins', { email: 'x@site.test', first_name: 'x' }, '/master/settings');
+  assert.equal(r.status, 303);
+  assert.equal(r.location, '/admin/users?role=admin');
+  const settings = (await main.get('/master/settings?tab=signin')).text;
+  assert.doesNotMatch(settings, /href="\/master\/admins"/);
+});
+
+test('inside a site, the scheduled run also runs the client sites\' jobs, without the console\'s e-mail alerts', async (t) => {
+  process.env.CRON_SECRET = 'cron-in-site';
+  t.mock.method(console, 'log', () => {});
+  try {
+    const r = await fetch(`${srv.base}/internal/cron`, { headers: { authorization: 'Bearer cron-in-site' } });
+    assert.equal(r.status, 200);
+    const body = await r.json();
+    assert.ok(Array.isArray(body.sites));
+    assert.equal(body.monitoring, undefined, 'the alerts are the dedicated console\'s');
+  } finally {
+    delete process.env.CRON_SECRET;
+  }
+});

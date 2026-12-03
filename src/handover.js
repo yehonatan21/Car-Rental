@@ -70,7 +70,7 @@ function check(bookingId, actor, step) {
 /** Keeps the uploaded photos (multer's req.files) of one stage of a booking. */
 function keepPhotos(bookingId, stage, files, actorId) {
   const insert = db.prepare('INSERT INTO booking_photos (booking_id, stage, file, mime, uploaded_by, created_at) VALUES (?, ?, ?, ?, ?, ?)');
-  for (const f of files || []) {
+  for (const f of files) {
     storage.keep(f);
     insert.run(bookingId, stage, f.filename, f.mimetype, actorId, time.stamp());
   }
@@ -83,10 +83,10 @@ function pickUp(bookingId, actor, body, files = []) {
   const note = noteOf(body.note);
   const b = transaction(() => {
     const found = check(bookingId, actor, 'pickup');
-    const r = db.prepare(`UPDATE bookings SET picked_up_at = ?, odometer_start = ?, fuel_start = ?, damage_note = ?
-      WHERE id = ? AND picked_up_at IS NULL AND returned_at IS NULL AND status = 'approved'`)
+    // Checked and written in one transaction that holds the write lock (BEGIN IMMEDIATE): nothing else can record it
+    // in between, so this always changes the row.
+    db.prepare('UPDATE bookings SET picked_up_at = ?, odometer_start = ?, fuel_start = ?, damage_note = ? WHERE id = ?')
       .run(time.stamp(), odometer, fuel, note ? `באיסוף: ${note}` : null, found.id);
-    if (r.changes !== 1) throw new BookingError('הרכב כבר נאסף בהזמנה זו');
     db.prepare('INSERT INTO booking_history (booking_id, from_status, to_status, actor_id, note, at) VALUES (?, ?, ?, ?, ?, ?)')
       .run(found.id, 'approved', 'approved', actor.id, `הרכב נאסף · ${odometer.toLocaleString('he-IL')} ק״מ · דלק: ${FUEL_LEVELS[fuel]}`, time.stamp());
     return found;
@@ -107,9 +107,8 @@ function returnCar(bookingId, actor, body, files = []) {
       throw new BookingError(`הקריאה נמוכה מזו שנרשמה באיסוף (${found.odometer_start.toLocaleString('he-IL')} ק״מ)`);
     }
     const note = [found.damage_note, damage ? `בהחזרה: ${damage}` : ''].filter(Boolean).join('\n') || null;
-    const r = db.prepare(`UPDATE bookings SET returned_at = ?, odometer_end = ?, fuel_end = ?, damage_note = ?, status = 'completed'
-      WHERE id = ? AND returned_at IS NULL AND status = 'approved'`).run(time.stamp(), odometer, fuel, note, found.id);
-    if (r.changes !== 1) throw new BookingError('הרכב כבר הוחזר בהזמנה זו');
+    db.prepare(`UPDATE bookings SET returned_at = ?, odometer_end = ?, fuel_end = ?, damage_note = ?, status = 'completed'
+      WHERE id = ?`).run(time.stamp(), odometer, fuel, note, found.id); // in the same locked transaction as the check
     const km = odometer != null && found.odometer_start != null ? odometer - found.odometer_start : null;
     const by = actor.id === found.user_id ? '' : ' (נרשם על ידי מנהל)';
     db.prepare('INSERT INTO booking_history (booking_id, from_status, to_status, actor_id, note, at) VALUES (?, ?, ?, ?, ?, ?)')

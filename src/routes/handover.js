@@ -12,7 +12,7 @@ const { later } = require('../later');
 const { html, icon, pageHead, badge } = require('../views/html');
 const { handoverForm, handoverSummary } = require('../views/handover');
 
-const discard = (req) => { for (const f of req.files || []) storage.discard(f); };
+const discard = (req) => { for (const f of req.files) storage.discard(f); }; // multer has run: req.files is always a list
 
 /**
  * Per person: at most 20 pickup/return submissions in 15 minutes (counted in the database, shared by every server
@@ -35,7 +35,7 @@ module.exports = ({ app, requireLogin, requireAdmin, photoUpload }) => {
   const record = (step, back) => async (req, res) => {
     const id = Number(req.params.id);
     try {
-      if ((req.files || []).some((f) => !f.mimetype.startsWith('image/'))) throw new bookings.BookingError('אפשר לצרף רק תמונות (JPG, PNG, WebP, HEIC)');
+      if (req.files.some((f) => !f.mimetype.startsWith('image/'))) throw new bookings.BookingError('אפשר לצרף רק תמונות (JPG, PNG, WebP, HEIC)');
       if (step === 'pickup') {
         handover.pickUp(id, req.user, req.body, req.files);
         res.flash('success', 'האיסוף נרשם. נסיעה טובה!');

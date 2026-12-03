@@ -47,8 +47,8 @@ const drained = (res) => new Promise((ok) => {
 /** Sending a stored file went wrong midway: close the connection; report it unless the visitor just went away. */
 function failed(res, name, err) {
   res.destroy();
-  if (err?.code === 'ERR_STREAM_PREMATURE_CLOSE' || res.req?.destroyed) return;
-  console.error(`[storage] sending ${name} failed:`, err?.message || err);
+  if (err.code === 'ERR_STREAM_PREMATURE_CLOSE' || res.req?.destroyed) return;
+  console.error(`[storage] sending ${name} failed:`, err.message);
   require('./errors').record(err, { where: 'request', req: res.req });
 }
 

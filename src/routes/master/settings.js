@@ -20,7 +20,7 @@ module.exports = ({ app, requireAdmin }) => {
     const e = process.env;
     const main = mainAdminEmail();
     const mainUser = main && db.prepare('SELECT * FROM users WHERE email = ?').get(main);
-    const state = (ok, text) => html`${ok ? badge('active', 'מוגדר') : badge('blocked', 'חסר')} ${text || ''}`;
+    const state = (ok, text) => html`${ok ? badge('active', 'מוגדר') : badge('blocked', 'חסר')} ${text}`;
     // Only the variables that are really missing (the page used to name both of a pair when either was).
     const missing = (...names) => names.filter((n) => !provision.clean(e[n])).join(', ');
     const result = (k) => (checks ? html`<br>${checks[k].ok ? badge('active', 'נבדק') : badge('blocked', 'נכשל')} <small>${checks[k].detail}</small>` : '');

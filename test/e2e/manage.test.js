@@ -311,3 +311,30 @@ test('requests with nothing in them, or less than expected: each answered plainl
   await api('POST', '/api/manage/suspend');
   assert.equal((await fetch(`${srv.base}/login`)).status, 200);
 });
+
+test('managers invited by e-mail that really goes out: the link is marked delivered; one already a manager is invited again', async (t) => {
+  process.env.MANAGE_TOKEN = TOKEN;
+  const config = require('../../src/config');
+  const mail = require('../../src/mail');
+  const auth = require('../../src/auth');
+  t.mock.method(mail, 'managerInvitation', async () => true);
+  const delivered = t.mock.method(auth, 'markResetDelivered');
+  config.smtp = { host: 'smtp.test' };
+  try {
+    let r = await api('POST', '/api/manage/admins', { email: 'mailed-manager@client.org' });
+    assert.equal(r.data.emailed, true);
+    assert.equal(delivered.mock.callCount(), 1, 'the e-mailed link proves the address');
+    // A proven member promoted: told by e-mail, with no link to mark.
+    const member = createUser({ email: 'mailed-member@client.org' });
+    db.prepare("UPDATE users SET email_verified_at = '2026-01-01T00:00:00Z' WHERE id = ?").run(member.id);
+    r = await api('POST', '/api/manage/admins', { email: 'mailed-member@client.org' });
+    assert.deepEqual([r.data.promoted, r.data.link, r.data.emailed], [true, null, true]);
+    assert.equal(delivered.mock.callCount(), 1);
+    // Already a manager: nothing created or promoted, recorded as an invitation.
+    r = await api('POST', '/api/manage/admins', { email: 'mailed-member@client.org' });
+    assert.deepEqual([r.data.created, r.data.promoted], [false, false]);
+    assert.ok(db.prepare("SELECT 1 FROM audit_log WHERE action = 'manage.admin_invite' AND details LIKE '%mailed-member@client.org'").get());
+  } finally {
+    config.smtp = null;
+  }
+});

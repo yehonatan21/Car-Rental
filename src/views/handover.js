@@ -7,7 +7,7 @@ const handover = require('../handover');
 const { html, raw, postForm, field, icon, badge } = require('./html');
 
 const km = (n) => (n == null ? '—' : `${Number(n).toLocaleString('he-IL')} ק״מ`);
-const fuel = (n) => (n == null ? '—' : handover.FUEL_LEVELS[n] ?? `${n}%`);
+const fuel = (n) => (n == null ? '—' : handover.FUEL_LEVELS[n]); // only the gauge's five levels are ever stored
 
 /** The fuel gauge as five large buttons (radio), easy to hit with a thumb. */
 const fuelChoice = (required) => html`<fieldset class="field fuel-choice"><legend>מצב הדלק</legend>

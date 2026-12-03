@@ -97,11 +97,11 @@ const siteHasOwner = () => Boolean(db.prepare("SELECT 1 FROM users WHERE role = 
 const isOwner = (u) => u.role === 'admin' && u.status === 'active' && u.admin_level !== 'viewer'
   && (u.admin_level === 'owner' || String(u.email).toLowerCase() === require('../../bootstrap').mainAdminEmail() || !siteHasOwner());
 
-/** Only an owner (see above). */
+/** Only an owner (see above). Used on a user's actions: refused, back to that user's card. */
 function requireOwner(req, res, next) {
   if (isOwner(req.user)) return next();
   res.flash('error', 'רק הבעלים של האתר יכולים לבצע את הפעולה הזו.');
-  res.redirect(303, req.params.id ? `/admin/users/${req.params.id}` : '/admin/users');
+  res.redirect(303, `/admin/users/${req.params.id}`);
 }
 
 /** "Permissions" section of the user card: current role, what it allows, and the button to change it. */

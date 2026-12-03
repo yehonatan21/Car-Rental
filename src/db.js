@@ -58,15 +58,14 @@ readState();
 // elsewhere are never repeated (driver.js).
 const TRANSIENT = /\binterrupted\b|SQLITE_BUSY|database is locked/i;
 const SETUP_RETRY_MS = [100, 400];
-function again(step) {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return step();
-    } catch (err) {
-      if (attempt >= SETUP_RETRY_MS.length || !TRANSIENT.test(String(err?.message || err))) throw err;
-      console.warn('[db] setup step interrupted, trying again:', String(err.message).slice(0, 120));
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, SETUP_RETRY_MS[attempt]); // startup is synchronous
-    }
+function again(step, attempt = 0) {
+  try {
+    return step();
+  } catch (err) {
+    if (attempt >= SETUP_RETRY_MS.length || !TRANSIENT.test(String(err?.message || err))) throw err;
+    console.warn('[db] setup step interrupted, trying again:', String(err.message).slice(0, 120));
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, SETUP_RETRY_MS[attempt]); // startup is synchronous
+    return again(step, attempt + 1);
   }
 }
 const setup = {

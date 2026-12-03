@@ -45,10 +45,10 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
-      - name: Unit + end-to-end tests with coverage (fails under 100% lines)
+      - name: Unit + end-to-end tests with coverage (fails under 100% of lines or branches)
         run: >-
           node --no-warnings --test --experimental-test-coverage
-          --test-coverage-include="src/**" --test-coverage-lines=100
+          --test-coverage-include="src/**" --test-coverage-lines=100 --test-coverage-branches=100
           --test-reporter=spec --test-reporter-destination=stdout
           --test-reporter=lcov --test-reporter-destination=lcov.info
           "test/**/*.test.js"
@@ -56,10 +56,11 @@ jobs:
         if: matrix.node == 22
         run: npm run test:race
       - name: Upload coverage report
-        if: matrix.node == 22 && always()
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-lcov
+          # One per Node version: their engines can count branches differently, and the report shows which.
+          name: coverage-lcov-node${{ matrix.node }}
           path: lcov.info
           if-no-files-found: ignore
 

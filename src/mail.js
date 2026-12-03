@@ -233,7 +233,7 @@ function adminRecipients(what) {
 }
 
 // ---------- Calendar invite (.ics) for confirmed bookings ----------
-const icsText = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+const icsText = (s) => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 const icsUtc = (local) => time.parse(local).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 
 /** RFC 5545 line folding: lines longer than 75 octets continue on the next line after a space. */

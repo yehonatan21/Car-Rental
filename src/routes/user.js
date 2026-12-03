@@ -156,7 +156,7 @@ ${pushCard(req, u)}
 <div class="grid2">
   <section class="card">
     <h2 class="section-title">${icon('clock')} ${next ? 'הזמנות נוספות' : 'ההזמנות הקרובות'}</h2>
-    ${upcoming.length > 1 || (!next && upcoming.length) ? html`<ul class="plain upcoming">${upcoming.slice(next ? 1 : 0).map((b) => html`<li>
+    ${upcoming.length > 1 ? html`<ul class="plain upcoming">${upcoming.slice(1).map((b) => html`<li>
       <span class="date-chip"><b>${time.fmt(b.start_at).slice(0, 5)}</b><small>${time.HE_DAYS[time.parse(b.start_at).getDay()]}</small></span>
       <span class="when">${time.fmt(b.start_at).slice(11)} – ${time.fmt(b.end_at)}<br><small class="muted">${b.purpose || 'ללא מטרה'}</small></span>
       ${bookingBadge(b.status)}</li>`)}</ul>`
@@ -322,10 +322,11 @@ ${isAdmin ? entries.filter((e) => e.dialogShown).map((e) => bookingDialog(req, e
   function spanLabel(hours) {
     const mins = Math.round(hours * 60);
     const d = Math.floor(mins / 1440); const h = Math.floor((mins % 1440) / 60); const m = mins % 60;
-    return [d && (d === 1 ? 'יום' : `${d} ימים`), h && (h === 1 ? 'שעה' : `${h} שעות`), m && `${m} דקות`].filter(Boolean).join(' ו־') || '—';
+    // Booking times are whole minutes, so there is always at least one part.
+    return [d && (d === 1 ? 'יום' : `${d} ימים`), h && (h === 1 ? 'שעה' : `${h} שעות`), m && `${m} דקות`].filter(Boolean).join(' ו־');
   }
 
-  /** The details of a booking in a window over the calendar (admins), with approve / reject for a pending request. */
+  /** A request waiting for a decision, in a window over the calendar (admins), with approve / reject (only these open one). */
   function bookingDialog(req, b, back) {
     const hours = time.hoursBetween(b.start_at, b.end_at);
     return html`<dialog class="ev-dialog" id="${b.dialog}" aria-labelledby="${b.dialog}-t">
@@ -341,7 +342,7 @@ ${isAdmin ? entries.filter((e) => e.dialogShown).map((e) => bookingDialog(req, e
   ${b.purpose ? html`<p><b>מטרה:</b> ${b.purpose}</p>` : ''}
   ${b.notes ? html`<p><b>הערות:</b> ${b.notes}</p>` : ''}
   <div class="ev-dialog-actions">
-    ${b.status === 'pending' ? decisionButtons(req, b, back, { note: true, size: '' }) : ''}
+    ${decisionButtons(req, b, back, { note: true, size: '' })}
     <a class="btn btn-light" href="/admin/bookings/${b.id}">פרטים מלאים</a>
   </div>
 </dialog>`;

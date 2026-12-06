@@ -14,10 +14,10 @@ A small fix, dependency updates and tests; no new features.
 
 ### Changed (no visible change)
 - **Tests cover 100% of branches** as well as lines (was 87%), and CI fails below either. Checks that could
-  never fail were removed instead of tested (listed in the commit messages). 609 tests.
+  never fail were removed instead of tested (listed in the commit messages). 610 tests.
 - The process-level error handlers of `npm start` are a function (`onProcessErrors` in `src/server.js`), so they are
   tested.
-- Four branches were covered only by chance (the day of the week, how old the last scheduled run was, the Node
+- Five branches were covered only by chance (the day of the week, how old the last scheduled run was, the Node
   version's branch counting), so CI could fail on an unrelated change; each now has a test of its own.
 - Dependencies: `nodemailer` 10.6.2, `@vercel/functions` 3.12.0, `minimatch` 11.0.10 (Dependabot security update),
   `eslint` 10.16.0 (development only).

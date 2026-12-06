@@ -96,6 +96,20 @@ test('schema upgrade while another instance upgrades the same database: its colu
   }
 });
 
+test('dropping an old column fails for another reason than "already gone": the start fails with that error', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'car-drop-'));
+  try {
+    const r = require('node:child_process').spawnSync(process.execPath, ['--no-warnings', '-r', fixture('racing-schema.js'),
+      '-r', fixture('interrupted-schema.js'), '-e', "require('./src/db'); console.log('READY')"],
+    { cwd: root, env: baseEnv(dir, { INTERRUPT: 'drop' }), encoding: 'utf8' });
+    assert.notEqual(r.status, 0);
+    assert.doesNotMatch(r.stdout, /READY/);
+    assert.match(r.stderr, /disk I\/O error/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('a setup statement the database interrupts is tried again; the start goes on', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'car-interrupt-'));
   const load = (how, extra = '') => execFileSync(process.execPath, ['--no-warnings', '-r', fixture('interrupted-schema.js'), '-e',

@@ -55,6 +55,18 @@ test('dashboard: the first 10 pending requests, with a link to all of them', asy
   db.prepare("DELETE FROM bookings WHERE status = 'pending' AND purpose = 'דפדוף'").run();
 });
 
+test('dashboard: the first 10 new registrations, with a link to all of them only when there are more', async () => {
+  const ids = [createUser({ email: 'waiting-first@page.test', status: 'pending' }).id];
+  const few = await admin.get('/admin');
+  assert.match(few.text, /– הרשמה חדשה/);
+  assert.doesNotMatch(few.text, /הנרשמים הממתינים<\/a>/, 'no link while all of them fit');
+  for (let i = 0; i < 10; i++) ids.push(createUser({ email: `waiting${i}@page.test`, status: 'pending' }).id);
+  const page = await admin.get('/admin');
+  assert.match(page.text, /href="\/admin\/users\?status=pending">לכל \d+ הנרשמים הממתינים<\/a>/);
+  assert.equal(ids.filter((id) => page.text.includes(`– הרשמה חדשה`) && page.text.includes(`href="/admin/users/${id}"`)).length, 10);
+  db.prepare(`UPDATE users SET status = 'active' WHERE id IN (${ids.map(() => '?').join(',')})`).run(...ids);
+});
+
 test('calendar: a booking window only for pending requests', async () => {
   const day = 3;
   const pending = addBooking('pending', day, 9);

@@ -22,6 +22,18 @@ test('the same error from the same place is one kind, counted; ids in the messag
   assert.equal(rows[1].where_, 'jobs');
 });
 
+test('the route of a request with only some of its parts: no base, no path, neither', () => {
+  db.prepare('DELETE FROM error_log').run();
+  errors.record(boom('route a'), { req: { method: 'GET', path: '/cars/12' } });
+  errors.record(boom('route b'), { req: { method: 'POST', baseUrl: '/admin' } });
+  errors.record(boom('route c'), { req: { method: 'GET' } });
+  errors.flush();
+  const route = (m) => db.prepare('SELECT route FROM error_log WHERE message = ?').get(m).route;
+  assert.equal(route('route a'), 'GET /cars/:id');
+  assert.equal(route('route b'), 'POST /admin');
+  assert.equal(route('route c'), 'GET ');
+});
+
 test('nothing personal or secret is kept from the message', () => {
   const m = errors.clean("UNIQUE failed for 'dana@example.com' with token eyJabc.def.ghi at libsql://user:pw@db.turso.io phone 0541234567");
   assert.doesNotMatch(m, /dana|example\.com|eyJ|pw@|0541234567/);

@@ -142,6 +142,31 @@ test('the console\'s main admin, inside a site: protected from the site\'s other
   }
 });
 
+test('the reminders card: a run just now, a late one by an unknown trigger, and never', async () => {
+  const keys = ['last_run', 'last_run_by', 'last_run_ms'];
+  const saved = db.prepare(`SELECT key, value FROM job_state WHERE key IN (${keys.map(() => '?').join(',')})`).all(...keys);
+  const set = (at, by) => {
+    db.prepare(`DELETE FROM job_state WHERE key IN (${keys.map(() => '?').join(',')})`).run(...keys);
+    if (at) db.prepare("INSERT INTO job_state (key, value) VALUES ('last_run', ?), ('last_run_by', ?), ('last_run_ms', '5')").run(at, by);
+  };
+  const card = async () => (await admin.get('/admin/settings?tab=health')).text.match(/id="jobs"[\s\S]*?<\/dl>/)[0];
+  try {
+    set(time.stamp(), 'cron');
+    let c = await card();
+    assert.match(c, /לפני פחות מדקה\) · הפעלה מתוזמנת/);
+    assert.match(c, /תקין/);
+    set(time.stamp(new Date(Date.now() - 45 * 60000)), 'manual');
+    c = await card();
+    assert.match(c, /לפני 45 דקות\) · manual/, 'minutes, and a trigger without a name of its own');
+    assert.match(c, /מאחר/);
+    set(null);
+    assert.match(await card(), /התזכורות טרם רצו/);
+  } finally {
+    set(null);
+    for (const r of saved) db.prepare('INSERT INTO job_state (key, value) VALUES (?, ?)').run(r.key, r.value);
+  }
+});
+
 test('the system card on a hosted database, in each Vercel environment', async () => {
   const { db: raw } = require('../../src/db');
   const saved = { remote: raw.remote, database: config.database, key: config.databaseKeyExpiresAt };

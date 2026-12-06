@@ -432,6 +432,10 @@ test('the calendar and page pieces: entries crossing midnight and the window, a 
   assert.match(month, /מאתמול–למחרת/);
   const week = String(renderCalendar(entries, { view: 'week', date: today, linkFor, slotLink: null }));
   assert.match(week, /calendar/);
+  // Last week's days are all past and next week's none, whatever day of the week the tests run on (on a Sunday the
+  // current week has no past day at all).
+  assert.match(String(renderCalendar([], { view: 'week', date: time.addDays(today, -7), linkFor, slotLink: null })), /tg-head\s+past/);
+  assert.doesNotMatch(String(renderCalendar([], { view: 'week', date: time.addDays(today, 7), linkFor, slotLink: null })), /tg-head[^"]*past/);
 
   const html = require('../../src/views/html');
   assert.equal(html.asset('does-not-exist.css'), '/static/does-not-exist.css');

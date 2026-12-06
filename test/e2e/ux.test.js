@@ -71,6 +71,19 @@ test('U-2, U-9: duration buttons on booking forms; the personal area starts with
   const me = (await user.get('/me')).text;
   assert.match(me, /ההזמנה הבאה שלך[\s\S]*08:00 – 10:00[\s\S]*ביטול ההזמנה/);
   assert.ok(me.indexOf('ההזמנה הבאה שלך') < me.indexOf('פעולות מהירות'));
+  assert.match(me, /הבקשה ממתינה לאישור המנהל/);
+  // Once approved, the waiting note is gone.
+  db.prepare("UPDATE bookings SET status = 'approved' WHERE id = ?").run(b);
+  const approved = (await user.get('/me')).text;
+  assert.match(approved, /ההזמנה הבאה שלך[\s\S]*08:00 – 10:00/);
+  assert.doesNotMatch(approved, /הבקשה ממתינה לאישור המנהל/);
+  assert.doesNotMatch(approved, /\/handover"/, 'too early to pick up');
+  // Starting now: the car can be picked up; once out, it can be returned.
+  db.prepare('UPDATE bookings SET start_at = ?, end_at = ? WHERE id = ?')
+    .run(time.now(), time.addMinutes(time.now(), 120), b);
+  assert.match((await user.get('/me')).text, new RegExp(`href="/me/bookings/${b}/handover">[\\s\\S]*?איסוף הרכב`));
+  db.prepare('UPDATE bookings SET picked_up_at = ? WHERE id = ?').run(time.now(), b);
+  assert.match((await user.get('/me')).text, new RegExp(`href="/me/bookings/${b}/handover">[\\s\\S]*?החזרת הרכב`));
   db.prepare('DELETE FROM bookings WHERE id = ?').run(b);
 });
 

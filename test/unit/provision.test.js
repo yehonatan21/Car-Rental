@@ -57,6 +57,16 @@ test('a new database key is tried at TURSO_DB_BASE when set', async () => {
   assert.ok(g.calls.some((c) => c.url === 'https://n-org.turso.io/v2/pipeline'), 'the database\'s own address by default');
 });
 
+test('a service\'s refusal names the reason whatever shape it comes in, or the HTTP status text when there is none', async () => {
+  const refused = (res) => provision.checkVercel(ENV, fake({ 'GET /v9/projects': res }).fetchImpl);
+  await assert.rejects(refused(json({ error: { message: 'token expired' } }, 403)), /→ 403: token expired$/);
+  await assert.rejects(refused(json({ error: 'not allowed' }, 403)), /→ 403: not allowed$/);
+  await assert.rejects(refused(json({ message: 'slow down' }, 429)), /→ 429: slow down$/);
+  await assert.rejects(refused(new Response('upstream broke', { status: 500 })), /→ 500: upstream broke$/);
+  await assert.rejects(refused(new Response('', { status: 502, statusText: 'Bad Gateway' })), /→ 502: Bad Gateway$/);
+  await assert.rejects(refused(json({ error: { code: 'forbidden' } }, 403)), /→ 403: \{"code":"forbidden"\}$/);
+});
+
 test('Vercel: a project that is gone, an empty answer, and a deployment from the repository by name', async () => {
   let f = fake({ 'GET /v9/projects/x': json({ error: 'nope' }, 404) });
   assert.equal(await provision.getProject('x', ENV, f.fetchImpl), null);

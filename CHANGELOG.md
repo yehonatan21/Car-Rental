@@ -4,17 +4,23 @@ What changed in each release of the car rental app (every client site and the ma
 Releases follow the numbers in [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md); each one is tagged `vX.Y.Z` on `main`,
 which deploys every site at once.
 
-## Unreleased
+## 2.4.1 (06/12/2026)
+
+A small fix, dependency updates and tests; no new features.
 
 ### Fixed
 - A license upload with two files, or a file in the wrong field, said "up to 4 photos at a time" (the pickup and
   return form's message); it now says the upload failed.
 
 ### Changed (no visible change)
-- **Tests cover 100% of branches** as well as lines (was 87%), and CI fails below either. 604 tests. Checks that could
-  never fail were removed instead of tested (listed in the commit messages).
+- **Tests cover 100% of branches** as well as lines (was 87%), and CI fails below either. Checks that could
+  never fail were removed instead of tested (listed in the commit messages). 610 tests.
 - The process-level error handlers of `npm start` are a function (`onProcessErrors` in `src/server.js`), so they are
   tested.
+- Five branches were covered only by chance (the day of the week, how old the last scheduled run was, the Node
+  version's branch counting), so CI could fail on an unrelated change; each now has a test of its own.
+- Dependencies: `nodemailer` 10.6.2, `@vercel/functions` 3.12.0, `minimatch` 11.0.10 (Dependabot security update),
+  `eslint` 10.16.0 (development only).
 
 ## 2.4.0 (02/12/2026)
 

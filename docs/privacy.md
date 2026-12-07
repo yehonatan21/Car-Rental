@@ -4,7 +4,7 @@ Each client site has its own database (Turso) and its own files. Nothing is shar
 
 | Data | Where | Who can see it | Kept until |
 |---|---|---|---|
-| Name, email, phone, ID number | `users` | The site's managers; the person themselves. The console's **main admin** can also find a user (by name, email or phone) and see their name, email and phone, to set them a new password | The account is deleted (Users → the user → "מחיקת המשתמש"). **A registration nobody approved or rejected is deleted after 90 days**, with its license photo |
+| Name, email, phone, ID number | `users` | The site's managers; the person themselves. The console's **main admin** can also find a user (by name, email or phone) and see their name, email and phone, to set them a new password | The account is deleted (Users → the user → "Delete the user"). **A registration nobody approved or rejected is deleted after 90 days**, with its license photo |
 | Driving license photo | Files (`uploads/` or the `files` table) | Managers only, never public. Every view is logged (`license.view`) | Replaced: deleted at once. Account deleted: deleted at once. **Registration rejected: deleted 30 days after the rejection** (the jobs). Abandoned sign-up: deleted when the 2-hour draft expires |
 | Bookings and their history | `bookings`, `booking_history` | Managers; the person (their own); others see only "taken" | Deleted with the account |
 | Pickup and return: odometer, fuel, damage notes, photos of the car | `bookings`, `booking_photos`, files | Managers; the driver (their own bookings). Photos are served with `Cache-Control: no-store` and never linked publicly | Notes and readings: with the booking. **Photos: a year after the return** (the jobs), or at once when the account is deleted |
@@ -21,7 +21,7 @@ Each client site has its own database (Turso) and its own files. Nothing is shar
   user (by name, email or phone), and then sees the name, email and phone, never the ID number or the license photo;
   every password set this way is in the site's action log (`manage.password_set`).
 - Deleting an account also removes its name, email, phone and ID number from the action log (the entries stay, as
-  "[נמחק]") and drops mail waiting for it.
+  "[deleted]") and drops mail waiting for it.
 - License photos are served only to managers, with `Cache-Control: no-store`, and are never linked publicly.
 - Uploads must really be images or PDF files. The first bytes are checked, and anything else is deleted at once.
 

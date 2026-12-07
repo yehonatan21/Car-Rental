@@ -28,7 +28,7 @@ cold start (item 11) have been fixed. Item 1 is now measured (the console shows 
 
 | # | Priority | Point | Status |
 |---|---|---|---|
-| 1 | **Blocker** | The **policy and privacy texts are marked as drafts** (README: "יש לעדכן אותם בהתאם להסדר הביטוחי ולייעוץ משפטי"). These are legal texts that users accept | Open: needs the owner and legal advice |
+| 1 | **Blocker** | The **policy and privacy texts are marked as drafts** (README: "Update them to match the insurance arrangement and legal advice"). These are legal texts that users accept | Open: needs the owner and legal advice |
 | 2 | **Bug (fixed)** | `npm start` on a port already in use crashed with `TypeError: Cannot read properties of null (reading 'port')` instead of the real error. Express 5 passes the listen error to the callback, which the code treated as success (`src/server.js` `start()`) | **Fixed**, with a test (`test/e2e/startup.test.js`) |
 | 3 | High | **The "car in service" rule (decision D2) had no tests.** `test/helpers.js` mentions `test/e2e/vehicle.test.js`, but that file did not exist. The service banner, the "back in service" button, the plate check and automatic approval while in service were never run by a test | **Fixed**: `test/e2e/vehicle.test.js` |
 | 4 | High | The release plan requires every test to pass against the hosted database too (`SQLD_BIN=… npm run test:libsql`) and `npm run test:race`. I couldn't run them here: this environment couldn't download `sqld`. CI runs both | Check that the CI jobs `test-libsql` and the race step are green before merging |

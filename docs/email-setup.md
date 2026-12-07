@@ -29,7 +29,7 @@ Gmail allows about 500 emails a day, which is plenty for one shared car.
    SMTP_PASS=abcd efgh ijkl mnop
    BASE_URL=https://your-application-domain.example
    # Optional: MAIL_FROM=your-sender@gmail.com (defaults to SMTP_USER)
-   # Optional: MAIL_FROM_NAME=גמח רכב בני אדם (the name inboxes show; defaults to APP_NAME)
+   # Optional: MAIL_FROM_NAME=Bnei Adam Car Gemach (the name inboxes show; defaults to APP_NAME)
    ```
 
    - **Locally**: in the `.env` file in the project root (it is git-ignored), then restart with `npm start`.
@@ -41,12 +41,12 @@ Gmail allows about 500 emails a day, which is plenty for one shared car.
    - The card should say **configured**, without an error.
    - It lists the admin addresses that receive new-request notifications. Make sure every admin who should be notified appears there. Only users with the admin role and active status are notified; fix the email in the user's card if needed.
    - Click **Send test email**. It goes to your own account email; check the spam folder too.
-5. Try the whole flow: as an active client, create a reservation; the admins should get "בקשת הזמנה חדשה ממתינה לאישור". Approve it; the client should get "ההזמנה אושרה" with a calendar invite.
+5. Try the whole flow: as an active client, create a reservation; the admins should get "A new booking request is waiting for approval". Approve it; the client should get "The booking was approved" with a calendar invite.
 
 ## How do I know it worked?
 
-- After you approve a booking, the message at the top of the page says exactly what happened: "נשלח מייל אישור אל …" on success, or a warning that sending failed or that no mail server is configured.
-- On a hosted site without SMTP, the admin dashboard shows a red "מיילים לא נשלחים" banner.
+- After you approve a booking, the message at the top of the page says exactly what happened: "An approval e-mail was sent to …" on success, or a warning that sending failed or that no mail server is configured.
+- On a hosted site without SMTP, the admin dashboard shows a red "E-mails are not being sent" banner.
 - Every failed email is written to the action log (`/admin/audit`, action `mail.failed`) with the reason, and the latest one appears in **Settings → Email delivery**. Failed messages are not retried automatically.
 
 Common errors:

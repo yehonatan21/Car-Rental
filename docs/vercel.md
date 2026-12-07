@@ -12,7 +12,7 @@ new version.) For a throwaway demo on purpose, set `ALLOW_TEMPORARY_DATA=true`; 
 ### Important: one permanent database, not one per deployment
 The Vercel Turso integration can be set up to create a **new, empty database for every deployment** (its name starts
 with `dpl-<deployment id>-vercel-icfg-`). Then nothing carries over to the next version, and while two deployments
-answer at once, logins bounce between them. The admin dashboard and **Settings → מערכת ונתונים** warn about this, and
+answer at once, logins bounce between them. The admin dashboard and **Settings → System and data** warn about this, and
 the log says `WARNING: this is a separate database created for this one deployment`.
 
 Fix: use one database of your own and give the app its address in **`LIBSQL_URL` / `LIBSQL_AUTH_TOKEN`**. These are never
@@ -23,7 +23,7 @@ touched by the integration and take priority over `TURSO_DATABASE_URL`:
 2. Vercel → Settings → Environment Variables, **Production** only: `LIBSQL_URL` = the URL, `LIBSQL_AUTH_TOKEN` = the token
    (Sensitive). For dev, a second database the same way, **Preview** only.
 3. Optional: in Vercel → Integrations → Turso → Manage, remove this project, so no more per-deployment databases are created.
-4. Redeploy. Settings → מערכת ונתונים should show the new host "(מתוך LIBSQL_URL)", and its database id must stay the
+4. Redeploy. Settings → System and data should show the new host "(from LIBSQL_URL)", and its database id must stay the
    same after the next deployment.
 
 If you connected Turso through the Vercel integration with a custom prefix (e.g. `STORAGE_TURSO_DATABASE_URL`), the app
@@ -51,7 +51,7 @@ finds those variables too. The deployment's **Logs** show which one it uses: `[d
    | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | your e-mail, a strong password (8+ characters) | Creates the first admin (there is no terminal on Vercel). Never overwrites an existing account |
    | `CRON_SECRET` | a long random string | Lets Vercel Cron run the daily jobs (reminders, license expiry) |
    | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | e.g. Gmail (see README) | Optional: real e-mails |
-   | `MAIL_FROM_NAME` | e.g. `גמח רכב בני אדם` | The sender name shown in inboxes (default: `APP_NAME`) |
+   | `MAIL_FROM_NAME` | e.g. `Bnei Adam Car Gemach` | The sender name shown in inboxes (default: `APP_NAME`) |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from Google Cloud Console | Optional: sign in with Google |
    | `BASE_URL` | e.g. `https://car-rental.vercel.app` | Optional: defaults to the production domain (production) or the branch address (preview) |
 
@@ -103,7 +103,7 @@ settings.
 - **E-mail:** without `SMTP_*` nothing is sent. The site then hides "sign in with a code" and "forgot password"
   (they could never arrive), and an admin's "send reset link" shows the link on screen to pass on instead.
 - **Time zone:** Vercel's servers run on UTC; the app always uses Israel time (`APP_TIMEZONE` changes it).
-- If the app cannot start (usually a wrong `TURSO_*` value), every page shows "השירות אינו זמין כרגע" instead of
+- If the app cannot start (usually a wrong `TURSO_*` value), every page shows "The service is not available right now" instead of
   Vercel's bare 500 error. The reason and how to fix it are only in the deployment's **Logs** (the `[startup]` lines):
   the page itself names nothing a visitor could learn the setup from.
 

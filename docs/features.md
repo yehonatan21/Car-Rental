@@ -1,73 +1,94 @@
-# מה המערכת עושה
+# What the system does
 
-## למשתמשים
-- **הרשמה:** כל השדות, בדיקת ספרת ביקורת לת"ז, צילום רישיון (תמונה או PDF, נבדק שהוא באמת כזה), תוקף, אישור נהלים
-  ופרטיות. סיסמה, קוד חד־פעמי במייל, או Google. אחרי שגיאה בטופס הצילום והסיסמה נשמרים, ואין צורך להזין אותם שוב.
-- **אזור אישי:** פרטים, עדכון טלפון, רישיון חדש (ממתין לאישור; הישן ממשיך לשמש), סטטוס, הזמנות וביטולן, נהלים,
-  מסמכי הרכב שסומנו "גלוי לנהגים".
-- **יומן:** יום, שבוע וחודש. משתמשים רואים "תפוס" בלי פרטי המזמין. לחיצה על משבצת פנויה פותחת בקשה.
-- **הזמנה:** איסוף, החזרה (DD/MM/YYYY, 24 שעות), מטרה, הערות; זמינות חיה תוך כדי בחירה.
-- **איסוף והחזרה של הרכב:** מהשעה שלפני תחילת ההזמנה מופיע כפתור "איסוף הרכב" (בהזמנות שלי ובאזור האישי). רושמים
-  קילומטרים, דלק (ריק עד מלא), עד 4 תמונות מהמצלמה ונזק שכבר קיים. בסיום: "החזרת הרכב" עם אותם פרטים ודיווח על נזק
-  (המנהלים מקבלים הודעה). הזמנה שהרכב נאסף בה אי אפשר לבטל, והיא נשארת פתוחה עד שנרשמת ההחזרה.
-- **אפליקציה בטלפון (PWA):** כל אתר ניתן להתקנה במסך הבית, עם שם האתר ואייקון בצבע שלו, ונפתח במסך מלא.
-  באזור האישי מופיעה הצעה להתקנה (באנדרואיד כפתור, באייפון הוראות ל"הוספה למסך הבית"). קיצורי דרך: הזמנה חדשה,
-  ההזמנות שלי. בלי חיבור מוצג דף "אין חיבור לאינטרנט". בטלפון נשמרים רק קובצי העיצוב, האייקונים ודף "אין חיבור";
-  הדפים עצמם (עם המידע האישי) תמיד מגיעים מהשרת. האייקונים נוצרים מ־`public/favicon.svg`
-  (`node scripts/make-icon-templates.js` אחרי שינוי בו).
-- **התראות בטלפון (Web Push):** כל אחד מפעיל באזור האישי, לכל מכשיר בנפרד (באייפון רק מתוך האפליקציה המותקנת).
-  נשלחות יחד עם המיילים, לא במקומם: למשתמש — אישור, דחייה וביטול בידי מנהל, תזכורות לאיסוף ולהחזרה; למנהלים —
-  בקשת הזמנה חדשה, משתמש חדש, ובקשות שממתינות זמן רב. ההודעה מוצפנת למכשיר (שירות ההתראות של Google/Apple לא יכול
-  לקרוא אותה) ואין בה ת"ז או פרטים אישיים מעבר לכותרת. יציאה מהחשבון בטלפון מכבה בו את ההתראות; "ניתוק מכל
-  המכשירים" (איפוס סיסמה, חסימה) מכבה אותן בכל המכשירים. מפתחות ההצפנה (VAPID) נוצרים לבד בכל אתר ונשמרים במסד.
+## For users
+- **Sign-up:** all the fields, a check digit test for the ID number, a photo of the license (an image or a PDF, checked
+  to really be one), its expiry, accepting the rules and the privacy policy. A password, a one-time code by e-mail, or
+  Google. After an error in the form the photo and password are kept, so there is no need to enter them again.
+- **Personal area:** details, updating the phone, a new license (waiting for approval; the old one stays in use),
+  status, bookings and cancelling them, the rules, and the car's documents marked "visible to drivers".
+- **Calendar:** day, week and month. Users see "taken" without the booker's details. Clicking a free slot opens a
+  request.
+- **Booking:** pickup, return (DD/MM/YYYY, 24 hours), purpose, notes; live availability while choosing.
+- **Picking up and returning the car:** from the hour before the booking starts a "Pick up the car" button appears (in
+  My bookings and in the personal area). The driver records the mileage, fuel (empty to full), up to 4 photos from the
+  camera and any existing damage. At the end: "Return the car" with the same details and a damage report (the managers
+  are notified). A booking whose car was picked up cannot be cancelled, and it stays open until the return is
+  recorded.
+- **An app on the phone (PWA):** every site can be installed on the home screen, with the site's name and an icon in
+  its color, and opens full screen. The personal area offers to install it (a button on Android, instructions for "Add
+  to Home Screen" on iPhone). Shortcuts: New booking, My bookings. Without a connection, a "No internet connection" page
+  is shown. Only the style files, the icons and the "no connection" page are kept on the phone; the pages themselves
+  (with the personal information) always come from the server. The icons are made from `public/favicon.svg`
+  (`node scripts/make-icon-templates.js` after changing it).
+- **Phone notifications (Web Push):** each person turns them on in the personal area, for each device separately (on
+  iPhone only from the installed app). They are sent together with the e-mails, not instead of them: to the user —
+  approval, rejection and cancellation by a manager, reminders to pick up and return; to managers — a new booking
+  request, a new user, and requests waiting a long time. The message is encrypted for the device (Google's/Apple's
+  notification service cannot read it) and has no ID number or personal details beyond the title. Signing out on the
+  phone turns its notifications off; "Sign out of all devices" (a password reset, blocking) turns them off on every
+  device. The encryption keys (VAPID) are created by each site on its own and kept in the database.
 
-## למנהלים
-- **לוח בקרה:** מה מחכה לטיפול, עם אישור ודחייה ישר מהשורה; הזמנות קרובות; רישיונות; התראות רכב; **הרכב בדרכים**
-  ו**החזרות באיחור** (עם טלפון הנהג/ת).
-- **איסוף והחזרה:** בדף ההזמנה — הקילומטרים, הדלק, התמונות והנזקים מהאיסוף ומההחזרה, ורישום החזרה בידי מנהל. רכב שלא
-  הוחזר 30 דקות אחרי המועד: מייל והתראה לנהג/ת ולמנהלים, פעם אחת. בהגדרות ← הזמנות ותזכורות: **"חובה לרשום החזרה של
-  כל הזמנה"** — אז גם הזמנה שלא נרשם בה איסוף נשארת פתוחה עד רישום ההחזרה ומדווחת באיחור.
-- **בקשות הזמנה:** אישור או דחייה מלוח הבקרה, מרשימת ההזמנות, או מחלון שנפתח מההזמנה ביומן. כל אישור נבדק מחדש
-  בטרנזקציה, כך ששתי הזמנות חופפות לא יאושרו גם כששני מנהלים מאשרים באותו רגע.
-- **אישור אוטומטי** (הגדרות ← הזמנות ותזכורות): בקשה שאין דבר שמונע אותה מאושרת מיד. בקשה שמתחרה בבקשה של מישהו אחר
-  נשארת למנהל.
-- **משתמשים:** חיפוש, כרטיס משתמש, צפייה ברישיון (נרשמת ביומן), אישור, דחייה, חסימה, בקשת רישיון חדש, מינוי מנהל,
-  קישור לאיפוס סיסמה או הגדרת סיסמה חדשה, **הוספת משתמש** בלי הרשמה עצמית, ו**מחיקת משתמש** (עם אישור כפול).
-- **רכב:** פרטים, מועדי ביטוח, טסט וטיפול (התראה 30 יום לפני), הנחיות לנהג במייל האישור, מסמכי הרכב. סטטוס
-  **בטיפול** או **מושבת** חוסם הזמנות חדשות, ומציג את ההזמנות המאושרות שכדאי לעדכן. אתר חדש פתוח להזמנות רק אחרי
-  שהוזן מספר הרישוי.
-- **נהלים:** עריכה עם גרסאות, תיעוד הסכמה (מועד, גרסה, IP), דרישת אישור מחדש בשינוי מהותי.
-- **דוחות** (הגדרות ← דוחות): ניצולת הרכב, ימים בלי שימוש, שעות שימוש לפי יום ולפי שעה, זמן מענה לבקשות, בקשות שנדחו או בוטלו, זמן
-  חסימה, המשתמשים הפעילים ביותר, ק״מ שנסעו והחזרות באיחור (לפי ההחזרות שנרשמו), לתקופה לבחירה.
-- **יומן פעולות:** מי עשה מה ומתי, בעברית ובשמות. נשמר שנתיים.
-- **אבטחת כניסה של מנהלים:** אחרי הסיסמה נשלח קוד למייל (כשמוגדר SMTP); כניסה עם Google מספיקה לבדה. חיבור של מנהל
-  מסתיים אחרי 8 שעות בלי פעילות, של משתמש אחרי 14 יום. סיסמאות נפוצות (כמו `Password1`) או כאלה שמכילות את השם או
-  המייל נדחות.
-- **מפתחות גישה (Passkeys) – כבויים כרגע** (מפעילים עם `PASSKEYS=on`): מנהל מוסיף ב־אזור אישי ← סיסמה ואבטחה (טביעת אצבע / זיהוי פנים / מפתח אבטחה). מרגע
-  שיש מפתח, כל כניסה לחשבון (בסיסמה, בקוד או עם Google) דורשת גם אותו. **במרכז הניהול חובה**. איבוד מכשיר: הבעלים של
-  האתר (או המנהל/ת הראשי/ת במרכז) מסירים את המפתחות מכרטיס המנהל.
-- **רמות מנהל:** *בעלים* (רק הם ממנים ומסירים מנהלים, משנים הרשאות, מוחקים משתמשים, קובעים סיסמה למנהל אחר ומסירים
-  מפתחות גישה), *מנהל* (כל השאר), *צפייה בלבד* (רואה הכול ולא משנה דבר). כל עוד לא נקבעו בעלים, כל מנהל פועל כבעלים.
-- **אישור זהות לפני פעולה רגישה:** מחיקת משתמש או לקוח, סיסמה למישהו אחר, שינוי מנהלים והסרת מפתחות גישה מבקשים
-  לאשר שוב (מפתח גישה, סיסמה או קוד במייל) אם האישור האחרון היה לפני יותר מ־10 דקות.
-- **נגישות** (WCAG 2.1 AA / ת"י 5568): הצהרת נגישות ב־`/accessibility`, עם קישור מכל עמוד. את פרטי רכז/ת הנגישות
-  ממלאים ב־הגדרות ← הארגון ומיתוג; עד אז ההצהרה מציגה "יש להשלים".
-- **תקינות המערכת** (הגדרות): מתי רצו התזכורות, מיילים שממתינים או נכשלו (עם שליחה חוזרת), הגרסה ומסד הנתונים.
+## For managers
+- **Dashboard:** what is waiting to be handled, with approve and reject right in the row; upcoming bookings; licenses;
+  car alerts; **the car is out** and **late returns** (with the driver's phone).
+- **Pickup and return:** on the booking's page — the mileage, fuel, photos and damage from the pickup and the return,
+  and recording a return by a manager. A car not returned 30 minutes after the time: an e-mail and a notification to
+  the driver and the managers, once. Under Settings → Bookings and reminders: **"Every booking's return must be
+  recorded"** — then a booking without a recorded pickup also stays open until the return is recorded, and is reported
+  as late.
+- **Booking requests:** approve or reject from the dashboard, from the bookings list, or from the window that opens from
+  a booking in the calendar. Every approval is checked again in a transaction, so two overlapping bookings are not both
+  approved even when two managers approve at the same moment.
+- **Auto-approval** (Settings → Bookings and reminders): a request with nothing in its way is approved at once. A request
+  competing with someone else's request is left to a manager.
+- **Users:** search, a user card, viewing the license (recorded in the log), approve, reject, block, ask for a new
+  license, make a manager, a password reset link or setting a new password, **adding a user** without self sign-up, and
+  **deleting a user** (with a double confirmation).
+- **Car:** details, insurance, inspection and service dates (an alert 30 days before), instructions for the driver in the
+  approval e-mail, the car's documents. The status **In service** or **Out of use** blocks new bookings, and shows the
+  approved bookings worth updating. A new site opens for bookings only after the license plate number is entered.
+- **Rules:** editing with versions, recording consent (time, version, IP), asking to accept again after a substantial
+  change.
+- **Reports** (Settings → Reports): the car's utilization, days without use, hours of use by day and by hour, response
+  time to requests, rejected or cancelled requests, blocked time, the most active users, kilometers driven and late
+  returns (from the recorded returns), for a chosen period.
+- **Activity log:** who did what and when, in Hebrew and by name. Kept for two years.
+- **Securing managers' sign-in:** after the password a code is sent by e-mail (when SMTP is set); signing in with Google
+  is enough by itself. A manager's session ends after 8 hours without activity, a user's after 14 days. Common
+  passwords (like `Password1`) or ones containing the name or e-mail are refused.
+- **Passkeys – off for now** (turn them on with `PASSKEYS=on`): a manager adds one under Personal area → Password and
+  security (fingerprint / face recognition / security key). Once there is a passkey, every sign-in to the account (by
+  password, code or Google) requires it too. **Required on the console.** A lost device: the site's owners (or the head
+  manager on the console) remove the passkeys from the manager's card.
+- **Manager levels:** *owners* (only they appoint and remove managers, change permissions, delete users, set another
+  manager's password and remove passkeys), *manager* (everything else), *view only* (sees everything and changes
+  nothing). As long as no owners are set, every manager acts as an owner.
+- **Confirming identity before a sensitive action:** deleting a user or a client, a password for someone else, changing
+  managers and removing passkeys ask to confirm again (passkey, password or e-mailed code) if the last confirmation was
+  more than 10 minutes ago.
+- **Accessibility** (WCAG 2.1 AA / Israeli Standard 5568): an accessibility statement at `/accessibility`, linked from
+  every page. The accessibility coordinator's details are filled in under Settings → Organization and branding; until
+  then the statement shows "to be completed".
+- **System health** (Settings): when the reminders ran, e-mails waiting or failed (with a retry), the version and the
+  database.
 
-## מיילים ותזכורות
-- אישור, דחייה וביטול של הזמנות, למשתמש ולכל המנהלים, עם זימון ליומן (`.ics`).
-- תזכורות לפני איסוף ולפני החזרה, התראה למנהלים על בקשה שממתינה זמן רב, ותזכורת שנייה בפעמיים מהזמן.
-- איסוף והחזרה: החזרה באיחור (לנהג/ת ולמנהלים), דיווח על נזק (למנהלים).
-- תוקף רישיון: תזכורת למשתמש, ובפקיעה מעבר ל"ממתין לעדכון רישיון" והודעה למנהלים.
-- מייל שנכשל נשלח שוב אוטומטית, ונשלח פעם אחת בלבד.
+## E-mails and reminders
+- Approval, rejection and cancellation of bookings, to the user and to all the managers, with a calendar invitation
+  (`.ics`).
+- Reminders before pickup and before return, an alert to managers about a request waiting a long time, and a second
+  reminder after twice that time.
+- Pickup and return: a late return (to the driver and the managers), a damage report (to the managers).
+- License expiry: a reminder to the user, and on expiry a move to "Waiting for a license update" and a message to the
+  managers.
+- An e-mail that failed is retried automatically, and is sent only once.
 
-## החלטות ברירת מחדל
-1. **רכב אחד.** מבנה הנתונים תומך בכמה רכבים (`vehicle_id`); חסר ממשק לבחירה.
-2. **הרשמה פתוחה**, וכל משתמש חדש דורש אישור מנהל.
-3. **כל הזמנה דורשת אישור**, אלא אם הופעל אישור אוטומטי. הזמנה ידנית של מנהל מאושרת מיד.
-4. **ביטול עצמי:** בקשה ממתינה בכל עת, הזמנה מאושרת עד 24 שעות לפני (בהגדרות).
-5. **מגבלות:** עד 168 שעות להזמנה ועד 3 הזמנות פתוחות למשתמש (בהגדרות; 0 = ללא הגבלה).
-6. **ללא תשלומים**, ללא בדיקת גיל או ותק.
+## Default decisions
+1. **One car.** The data model supports several cars (`vehicle_id`); there is no interface for choosing.
+2. **Open sign-up**, and every new user needs a manager's approval.
+3. **Every booking needs approval**, unless auto-approval is on. A manager's manual booking is approved at once.
+4. **Self-cancellation:** a waiting request at any time, an approved booking up to 24 hours before (in the settings).
+5. **Limits:** up to 168 hours per booking and up to 3 open bookings per user (in the settings; 0 = no limit).
+6. **No payments**, no check of age or driving experience.
 
-## לא נכלל (עדיין)
-בחירת רכב מתוך כמה, SMS/WhatsApp.
+## Not included (yet)
+Choosing among several cars, SMS/WhatsApp.

@@ -39,7 +39,7 @@ An external source review of `bcf35ed` (before the fixes above) listed the same 
 
 | Point | Status |
 |---|---|
-| A. Deleting a user left their name and e-mail in the action log | **Fixed:** deletion removes the person's name, e-mail, phone and ID number from every log entry (the entries stay, as "[נמחק]") and drops mail waiting for them; the deletion entry itself holds only the id and the booking count |
+| A. Deleting a user left their name and e-mail in the action log | **Fixed:** deletion removes the person's name, e-mail, phone and ID number from every log entry (the entries stay, as "[deleted]") and drops mail waiting for them; the deletion entry itself holds only the id and the booking count |
 | B. The privacy document said the console never receives phone numbers | **Fixed:** the document says what the console's main admin sees (S-07); the console can no longer search users by ID number |
 | C. "Sign in as manager" from the console was a GET link with side effects | **Fixed:** it is a form post with the session's token; the old address only shows the button |
 | D. Administrator roles are broad (no owner / read-only roles) | **Fixed:** owner / manager / read-only on sites; main-admin-only actions on the console (below) |
@@ -79,7 +79,7 @@ no second factor for managers, and the database keys never expire and are copied
 | Area | Result |
 |---|---|
 | Manager pages and actions as a regular user | All refused (403), including "block", "make admin" and the license photo |
-| Another user's booking | Cancel refused; the calendar shows others only "תפוס" (taken), never names |
+| Another user's booking | Cancel refused; the calendar shows others only "taken", never names |
 | Forged requests (CSRF) | Refused from another site (403), and without the session token |
 | Script injection (XSS) | Names like `<script>` and `"><img onerror>` are escaped on every manager page and in e-mails. A strict CSP (`script-src 'self'`, no inline scripts) is a second barrier |
 | SQL injection | Every query uses parameters. The few built queries use fixed table/column lists |

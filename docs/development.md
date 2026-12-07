@@ -1,91 +1,95 @@
-# פיתוח
+# Development
 
-## הרצה
+## Running
 
 ```bash
 npm install
 cp .env.development.example .env
-npm run seed       # נתוני דמו
-npm run dev        # https://localhost:3000, טעינה מחדש בכל שמירה
+npm run seed       # demo data
+npm run dev        # https://localhost:3000, reloads on every save
 ```
 
-או בלחיצה: `start.cmd` (Windows) / `./start.sh` (Mac/Linux).
+Or with a double-click: `start.cmd` (Windows) / `./start.sh` (Mac/Linux).
 
-- בלי SMTP, המיילים לא נשלחים אלא נשמרים כקבצי `.eml` ב־`data/outbox`, וקודי התחברות וקישורי איפוס מודפסים בחלון השרת.
-- **משתמשי דמו** (סיסמה `Password1`): `admin@example.org` (מנהלת), `noa@example.org` ו־`yossi@example.org` (פעילים),
-  `roni@example.org` (ממתין לאישור), `michal@example.org` (רישיון פג).
-- **HTTPS בפיתוח:** השרת מגיש HTTPS בעצמו, עם תעודה עצמית שנוצרת ב־`data/certs`. כדי להימנע מאזהרת הדפדפן:
-  [mkcert](https://github.com/FiloSottile/mkcert) (`mkcert -install && mkcert localhost 127.0.0.1`), ואז
-  `HTTPS_CERT_FILE` ו־`HTTPS_KEY_FILE` ב־`.env`.
+- Without SMTP, e-mails are not sent but saved as `.eml` files in `data/outbox`, and sign-in codes and reset links are
+  printed in the server window.
+- **Demo users** (password `Password1`): `admin@example.org` (manager), `noa@example.org` and `yossi@example.org`
+  (active), `roni@example.org` (waiting for approval), `michal@example.org` (expired license).
+- **HTTPS in development:** the server serves HTTPS itself, with a self-signed certificate created in `data/certs`. To
+  avoid the browser's warning: [mkcert](https://github.com/FiloSottile/mkcert)
+  (`mkcert -install && mkcert localhost 127.0.0.1`), then `HTTPS_CERT_FILE` and `HTTPS_KEY_FILE` in `.env`.
 
-## מכשירים באותה רשת Wi-Fi
+## Devices on the same Wi-Fi
 
-1. בהפעלה מוצגת כתובת הרשת, למשל `Network: https://192.168.1.23:3000`.
-2. **Windows, פעם אחת:** לחיצה כפולה על `allow-wifi.cmd`. הקובץ פותח את פורט 3000 ב־Firewall לרשתות פרטיות בלבד.
-   רשת ה־Wi-Fi צריכה להיות מוגדרת כ"פרטית".
-3. בטלפון פותחים את הכתובת ומאשרים את אזהרת התעודה. התעודה כוללת את כתובות ה־IP של המחשב.
+1. At startup the network address is shown, e.g. `Network: https://192.168.1.23:3000`.
+2. **Windows, once:** double-click `allow-wifi.cmd`. It opens port 3000 in the firewall for private networks only.
+   The Wi-Fi network must be set as "Private".
+3. On the phone, open the address and accept the certificate warning. The certificate includes the computer's IP
+   addresses.
 
-## קישור זמני מהאינטרנט (Cloudflare Tunnel)
+## A temporary link from the internet (Cloudflare Tunnel)
 
 ```bash
-winget install --id Cloudflare.cloudflared     # פעם אחת (macOS: brew install cloudflared)
-npm run tunnel                                 # בחלון נוסף, כשהאפליקציה רצה
+winget install --id Cloudflare.cloudflared     # once (macOS: brew install cloudflared)
+npm run tunnel                                 # in another window, while the app runs
 ```
 
-מוצגת כתובת `https://<אקראי>.trycloudflare.com` שעובדת כל עוד שני החלונות פתוחים. הפקודה מסרבת לפרסם את האתר כל עוד
-קיים משתמש עם סיסמת הדמו `Password1`. כדי שקישורים במיילים יפנו לכתובת: `BASE_URL=<הכתובת>` ב־`.env`.
+An address `https://<random>.trycloudflare.com` is shown, which works as long as both windows are open. The command
+refuses to publish the site while a user still has the demo password `Password1`. For links in e-mails to point to
+that address: `BASE_URL=<the address>` in `.env`.
 
-## פקודות
+## Commands
 
-| פקודה | תיאור |
+| Command | Description |
 |---|---|
-| `npm run dev` | שרת פיתוח עם טעינה מחדש |
-| `npm run seed` | נתוני דמו (רק על מסד ריק; `-- --force` להוספה בכל מקרה; חסום ב־production) |
+| `npm run dev` | Development server with reloading |
+| `npm run seed` | Demo data (only on an empty database; `-- --force` to add it anyway; blocked in production) |
 | `npm run lint` | ESLint |
-| `npm test` | כל הבדיקות (יחידה וקצה לקצה) |
-| `SQLD_BIN=/path/to/sqld npm run test:libsql` | כל הבדיקות מול שרת libSQL (מה ש־Turso מריץ) במקום קובץ מקומי |
-| `npm run test:race` | שני תהליכי שרת על אותו מסד נתונים: שני מנהלים מאשרים באותו רגע (רץ בנפרד, ראו להלן) |
-| `npm run test:coverage` | הבדיקות עם דוח כיסוי (נכשל מתחת ל־100% שורות או ענפים) |
-| `npm run create-admin -- --email … --password …` | יצירת מנהל או קידום משתמש קיים למנהל |
-| `npm run new-client -- …` | פתיחת לקוח חדש ב־Turso וב־Vercel ([new-client.md](new-client.md)) |
+| `npm test` | All the tests (unit and end-to-end) |
+| `SQLD_BIN=/path/to/sqld npm run test:libsql` | All the tests against a libSQL server (what Turso runs) instead of a local file |
+| `npm run test:race` | Two server processes on the same database: two managers approving at the same moment (runs separately, see below) |
+| `npm run test:coverage` | The tests with a coverage report (fails below 100% of lines or branches) |
+| `npm run create-admin -- --email … --password …` | Create a manager, or make an existing user a manager |
+| `npm run new-client -- …` | Open a new client on Turso and Vercel ([new-client.md](new-client.md)) |
 
-`test:race` מריץ שני שרתים במקביל. כשהוא רץ יחד עם כל השאר, הוא מעמיס על המחשב וגורם לבדיקות אחרות להיכשל בגלל זמן,
-ולכן הוא רץ לבד, גם ב־CI.
+`test:race` runs two servers at once. Run together with everything else, it loads the computer and makes other tests
+fail on timing, so it runs on its own, in CI too.
 
-## ענפים ו־CI
+## Branches and CI
 
-| ענף | תפקיד |
+| Branch | Role |
 |---|---|
-| `dev` | עבודה שוטפת. Vercel לא בונה אותו ([vercel.md](vercel.md)) |
-| `main` | הגרסה שרצה אצל כל הלקוחות. כל push נבנה בכל פרויקט Vercel של לקוח |
+| `dev` | Day-to-day work. Vercel does not build it ([vercel.md](vercel.md)) |
+| `main` | The version every client runs. Every push is built in every client's Vercel project |
 
-`.github/workflows/ci-cd.yml` מריץ ב־push ל־`main`/`dev` וב־Pull Request: ESLint, כל הבדיקות על Node 22 ו־24 (עם סף
-כיסוי), כל הבדיקות מול libSQL, ובדיקת המקביליות. הפריסה עצמה היא של Vercel, ולא מתבצעת מכאן.
-התזמון של התזכורות הוא משימה ב־cron-job.org שקוראת למרכז הניהול כל 10 דקות (GitHub Actions מריץ תזמונים רק מתי שיש לו
-מקום, בפועל כל כמה שעות, ולכן אינו משמש לזה). ראו [master.md](master.md#the-scheduled-run-every-10-minutes).
+`.github/workflows/ci-cd.yml` runs on pushes to `main`/`dev` and on pull requests: ESLint, all the tests on Node 22 and
+24 (with the coverage threshold), all the tests against libSQL, and the concurrency test. Deploying is Vercel's job and
+does not happen here. The reminders are scheduled by a cron-job.org job that calls the console every 10 minutes
+(GitHub Actions runs schedules only when it has room, in practice every few hours, so it is not used for this). See
+[master.md](master.md#the-scheduled-run-every-10-minutes).
 
-## מבנה הקוד
+## How the code is laid out
 
 ```
 src/
-  server.js        Express: אבטחה (CSP, CSRF, בדיקת קבצים), סשנים, משימות מתוזמנות
-  config.js        משתני סביבה
-  db.js            מסד הנתונים, הגדרות, נהלים; מריץ את ה־migrations החדשים בהפעלה
-  migrations/      מבנה המסד: 001_initial, 002_booking_handover, … (הכללים ב־migrations/index.js)
-  driver.js        node:sqlite מקומי, או libsql מול Turso, באותו ממשק
-  bookings.js      כללי ההזמנה: חפיפות, זמן התארגנות, רכב בטיפול, אישור (ואישור אוטומטי)
-  handover.js      איסוף והחזרה: קילומטרים, דלק, תמונות, נזקים, החזרות באיחור
-  auth.js          סיסמאות, סשנים, קודים חד־פעמיים, הגבלת ניסיונות
-  mail.js          תבניות המייל ותור השליחה החוזרת (mail_outbox)
-  jobs.js          תזכורות, התראות, תוקף רישיונות, ניקוי, שליחה חוזרת
-  master.js        מרכז הניהול: רשימת הלקוחות והחיבור לכל אתר
-  provision.js     יצירת מסד נתונים ופרויקט Vercel ללקוח
-  timing.js        Server-Timing ורישום בקשות איטיות
-  routes/          public, user, handover, documents, manage (API לאתר לקוח);
-                   admin/ ו־master/ (מרכז הניהול): קובץ לכל אזור, ו־index.js שרושם אותם
-  views/           תבניות HTML (escaping אוטומטי), יומן, שמות הפעולות ביומן
-public/            CSS ו־JS (שיפורים בלבד: הכל עובד גם בלי JavaScript)
+  server.js        Express: security (CSP, CSRF, file checks), sessions, scheduled jobs
+  config.js        Environment variables
+  db.js            The database, settings, rules; runs new migrations at startup
+  migrations/      The database schema: 001_initial, 002_booking_handover, … (the rules are in migrations/index.js)
+  driver.js        Local node:sqlite, or libsql against Turso, behind the same interface
+  bookings.js      Booking rules: overlaps, buffer time, car in service, approval (and auto-approval)
+  handover.js      Pickup and return: mileage, fuel, photos, damage, late returns
+  auth.js          Passwords, sessions, one-time codes, rate limiting
+  mail.js          The e-mail templates and the retry queue (mail_outbox)
+  jobs.js          Reminders, alerts, license expiry, clean-up, retries
+  master.js        The console: the list of clients and the connection to each site
+  provision.js     Creating a client's database and Vercel project
+  timing.js        Server-Timing and logging slow requests
+  routes/          public, user, handover, documents, manage (the API of a client site);
+                   admin/ and master/ (the console): a file per area, and index.js that registers them
+  views/           HTML templates (automatic escaping), calendar, the names of actions in the log
+public/            CSS and JS (enhancements only: everything works without JavaScript)
 scripts/           seed, create-admin, new-client, tunnel, vercel-ignore-build
-test/              unit, e2e, race (מקביליות), fixtures
-docs/              המסמכים; archive/ לניתוחים ישנים
+test/              unit, e2e, race (concurrency), fixtures
+docs/              The documents; archive/ for old analyses
 ```

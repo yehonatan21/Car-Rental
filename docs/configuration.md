@@ -1,61 +1,63 @@
-# הגדרות
+# Configuration
 
-## משתני סביבה
+## Environment variables
 
-ב־Vercel: Settings → Environment Variables. במחשב: קובץ `.env` (ראו `.env.example`), שנטען אוטומטית.
+On Vercel: Settings → Environment Variables. On your computer: a `.env` file (see `.env.example`), loaded automatically.
 
-| משתנה | תיאור |
+| Variable | Description |
 |---|---|
-| `BASE_URL` | הכתובת הציבורית, לקישורים במיילים, למשל `https://car.example.org`. ב־Vercel נקבעת לבד |
-| `TURSO_DATABASE_URL` / `LIBSQL_URL`, `TURSO_AUTH_TOKEN` / `LIBSQL_AUTH_TOKEN` | מסד הנתונים המתארח. **חובה ב־Vercel**, אחרת הנתונים לא נשמרים |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | המנהל הראשון, נוצר בהפעלה אם אינו קיים (הסיסמה אינה חובה) |
-| `CRON_SECRET` | המפתח של `/internal/cron` (התזכורות). במרכז הניהול: אותו ערך כמו בכותרת `Authorization: Bearer …` של המשימה ב־cron-job.org |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `MAIL_FROM_NAME` | שליחת מיילים ([email-setup.md](email-setup.md)). מרכז הניהול מעתיק את שלו לאתרים שאין להם |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | התחברות עם Google (להלן) |
-| `GOOGLE_RELAY_URL` / `GOOGLE_RELAY_ALLOWED` | התחברות עם Google דרך כתובת החזרה של אתר אחר / האתרים שמותר להעביר אליהם |
-| `MANAGE_TOKEN` | מפתח הניהול של אתר לקוח (מרכז הניהול מגדיר אותו). בלעדיו אין לאתר ניהול מרכזי |
-| `APP_MODE=master` | הפריסה היא מרכז הניהול ([master.md](master.md)) |
-| `MASTER_CONSOLE=true` | מרכז הניהול בתוך אתר רגיל, למנהל הראשי בלבד |
-| `APP_NAME`, `BRAND_COLOR`, `CONTACT_EMAIL`, `CONTACT_PHONE`, `WELCOME_TEXT` | המיתוג ההתחלתי. מנהל האתר משנה אותו ב־הגדרות ← הארגון ומיתוג |
-| `MAIL_DAILY_LIMIT` | מרכז הניהול: כמה נמענים ביום תיבת הדואר המשותפת מאפשרת (ברירת מחדל 500, כמו Gmail). הניטור מתריע מ־80% |
-| `MAIL_CONCURRENCY` | כמה מיילים המשימות המתוזמנות (תזכורות ושליחה חוזרת) שולחות בבת אחת (ברירת מחדל 4, בין 1 ל־10). יותר מדי חיבורים בבת אחת נחסמים אצל ספקים כמו Gmail |
-| `HEALTHCHECK_URL` | מרכז הניהול: כתובת בדיקה ב־healthchecks.io (או דומה). אחרי כל ריצה מתוזמנת מרכז הניהול מדווח אליה; אם הדיווח מפסיק, השירות מתריע. ריצה שבה אתר לא ענה מדווחת `/fail` |
-| `ALERT_EMAIL` | מרכז הניהול: לאן לשלוח התראות במייל (כתובות מופרדות בפסיקים). ברירת מחדל: המנהלים הפעילים של מרכז הניהול. `off` מכבה |
-| `VERCEL_LIMITS` | מרכז הניהול: מגבלות החודש של Vercel לניטור, ב־JSON (למשל אחרי מעבר ל־Pro). ברירת המחדל: מגבלות Hobby |
-| `PASSKEYS=on` | מפעיל מפתחות גישה (Passkeys). **כבוי כרגע** כברירת מחדל: אף אחד לא מתבקש מפתח, והמסכים שלהם מוסתרים |
-| `CONSOLE_PASSKEY` | רק כש־`PASSKEYS=on`: `required` (ברירת המחדל ב־production) או `optional`, האם מרכז הניהול דורש מפתח גישה ממנהליו |
-| `PASSKEY_RESET=<מייל>` | חד־פעמי: מסיר את מפתחות הגישה של החשבון הזה בהפעלה הבאה (למשל המנהל/ת הראשי/ת איבד/ה את המכשיר). למחוק אחרי השימוש |
-| `ADMIN_SECOND_STEP=false` | מבטל את הקוד במייל שמנהלים מקבלים אחרי הסיסמה (פועל רק כשמוגדר SMTP). לא מומלץ |
-| `VERCEL_ANALYTICS=true` | סטטיסטיקת צפיות של Vercel, אחרי Analytics → Enable בפרויקט ([vercel.md](vercel.md)). כבויה כברירת מחדל |
-| `APP_TIMEZONE` | אזור הזמן (ברירת מחדל `Asia/Jerusalem`, גם כשהשרת ב־UTC) |
-| `PORT`, `DATA_DIR` | בהרצה מקומית: הפורט (3000) ותיקיית הנתונים (`./data`) |
-| `HTTPS`, `HTTPS_CERT_FILE`, `HTTPS_KEY_FILE` | בהרצה מקומית: HTTPS מהשרת עצמו (ברירת המחדל בפיתוח). ב־Vercel ה־HTTPS לפני האפליקציה |
+| `BASE_URL` | The public address, for links in e-mails, e.g. `https://car.example.org`. Set automatically on Vercel |
+| `TURSO_DATABASE_URL` / `LIBSQL_URL`, `TURSO_AUTH_TOKEN` / `LIBSQL_AUTH_TOKEN` | The hosted database. **Required on Vercel**, otherwise nothing is saved |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The first manager, created at startup if missing (the password is optional) |
+| `CRON_SECRET` | The key for `/internal/cron` (the reminders). On the console: the same value as in the `Authorization: Bearer …` header of the cron-job.org job |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `MAIL_FROM_NAME` | Sending e-mail ([email-setup.md](email-setup.md)). The console copies its own to sites that have none |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Signing in with Google (below) |
+| `GOOGLE_RELAY_URL` / `GOOGLE_RELAY_ALLOWED` | Signing in with Google through another site's callback address / the sites it may pass the answer to |
+| `MANAGE_TOKEN` | A client site's management key (the console sets it). Without it the site has no central management |
+| `APP_MODE=master` | This deployment is the console ([master.md](master.md)) |
+| `MASTER_CONSOLE=true` | The console inside a regular site, for the head manager only |
+| `APP_NAME`, `BRAND_COLOR`, `CONTACT_EMAIL`, `CONTACT_PHONE`, `WELCOME_TEXT` | The initial branding. The site's manager changes it under Settings → Organization and branding |
+| `MAIL_DAILY_LIMIT` | Console: how many recipients a day the shared mailbox allows (default 500, like Gmail). Monitoring warns from 80% |
+| `MAIL_CONCURRENCY` | How many e-mails the scheduled jobs (reminders and retries) send at once (default 4, between 1 and 10). Too many connections at once are blocked by providers such as Gmail |
+| `HEALTHCHECK_URL` | Console: a check URL on healthchecks.io (or similar). After every scheduled run the console reports to it; if the reports stop, the service alerts. A run in which a site did not answer reports `/fail` |
+| `ALERT_EMAIL` | Console: where to e-mail alerts (comma-separated addresses). Default: the console's active managers. `off` turns it off |
+| `VERCEL_LIMITS` | Console: Vercel's monthly limits for monitoring, as JSON (e.g. after moving to Pro). Default: the Hobby limits |
+| `PASSKEYS=on` | Turns on passkeys. **Off by default for now**: no one is asked for a passkey, and their screens are hidden |
+| `CONSOLE_PASSKEY` | Only with `PASSKEYS=on`: `required` (the default in production) or `optional`, whether the console requires a passkey from its managers |
+| `PASSKEY_RESET=<e-mail>` | One-off: removes this account's passkeys at the next startup (e.g. the head manager lost their device). Delete it after use |
+| `ADMIN_SECOND_STEP=false` | Turns off the e-mailed code managers get after their password (works only when SMTP is set). Not recommended |
+| `VERCEL_ANALYTICS=true` | Vercel's page-view statistics, after Analytics → Enable in the project ([vercel.md](vercel.md)). Off by default |
+| `APP_TIMEZONE` | The time zone (default `Asia/Jerusalem`, also when the server runs in UTC) |
+| `PORT`, `DATA_DIR` | Running locally: the port (3000) and the data folder (`./data`) |
+| `HTTPS`, `HTTPS_CERT_FILE`, `HTTPS_KEY_FILE` | Running locally: HTTPS from the server itself (the default in development). On Vercel, HTTPS is in front of the app |
 
-**HTTPS בייצור:** Vercel מגיש HTTPS. האפליקציה מפנה ל־HTTPS כל בקשה שלא הגיעה כך (חוץ מ־`/healthz`), שולחת HSTS
-ומסמנת את עוגיית הסשן `Secure`.
+**HTTPS in production:** Vercel serves HTTPS. The app redirects to HTTPS any request that did not arrive that way
+(except `/healthz`), sends HSTS and marks the session cookie `Secure`.
 
-## התחברות עם Google
+## Signing in with Google
 
-כשמוגדרים `GOOGLE_CLIENT_ID` ו־`GOOGLE_CLIENT_SECRET`, מופיע כפתור "התחברות עם Google".
+When `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set, a "Sign in with Google" button appears.
 
-- **משתמש קיים** מתחבר עם חשבון Google שהכתובת שלו זהה לרשומה. החשבון מקושר אוטומטית.
-- **משתמש חדש** מגיע לטופס ההרשמה עם השם והדואר מ־Google, ומשלים ת"ז, טלפון ורישיון.
+- **An existing user** signs in with a Google account whose address matches their record. The account is linked automatically.
+- **A new user** reaches the sign-up form with their name and e-mail from Google, and adds their ID number, phone and license.
 
-**הגדרה (פעם אחת):**
-1. [Google Cloud Console](https://console.cloud.google.com/): יוצרים פרויקט.
-2. **OAuth consent screen**: בוחרים **External**. במצב **Testing** רק **Test users** יכולים להתחבר. כדי לפתוח לכולם: **Publish app**.
-3. **Credentials ← OAuth client ID ← Web application**. תחת **Authorized redirect URIs** מוסיפים
-   `https://<כתובת האתר>/auth/google/callback` (ובפיתוח `https://localhost:3000/auth/google/callback`).
-4. מעתיקים את ה־Client ID וה־secret למשתני הסביבה.
+**Setup (once):**
+1. [Google Cloud Console](https://console.cloud.google.com/): create a project.
+2. **OAuth consent screen**: choose **External**. In **Testing** mode only **Test users** can sign in. To open it to everyone: **Publish app**.
+3. **Credentials → OAuth client ID → Web application**. Under **Authorized redirect URIs** add
+   `https://<site address>/auth/google/callback` (and in development `https://localhost:3000/auth/google/callback`).
+4. Copy the Client ID and secret into the environment variables.
 
-אתר לקוח לא צריך רישום משלו ב־Google: עם `GOOGLE_RELAY_URL` הוא מתחבר דרך כתובת החזרה של האתר הראשי, שמעביר את
-התשובה רק לאתרים שב־`GOOGLE_RELAY_ALLOWED` (או ברשימת הלקוחות של מרכז הניהול).
+A client site does not need its own registration with Google: with `GOOGLE_RELAY_URL` it signs in through the main
+site's callback address, which passes the answer on only to sites in `GOOGLE_RELAY_ALLOWED` (or in the console's list
+of clients).
 
-**בדיקה:** ב־הגדרות ← מיילים והתחברות יש לוח "התחברות עם Google": מה מוגדר, הכתובות המדויקות ל־Google Cloud והשגיאה האחרונה.
+**Checking:** under Settings → E-mail and sign-in there is a "Sign in with Google" panel: what is set, the exact
+addresses for Google Cloud and the last error.
 
-| מה רואים | הסיבה והפתרון |
+| What you see | Cause and fix |
 |---|---|
-| אין כפתור Google | חסר `GOOGLE_CLIENT_ID` או `GOOGLE_CLIENT_SECRET`, או שלא בוצע Redeploy / הפעלה מחדש |
-| "זמינה בכתובת…" במקום כפתור | האתר נפתח בכתובת אחרת מ־`BASE_URL`. פותחים את הכתובת שבהודעה |
-| `redirect_uri_mismatch` | ב־Authorized redirect URIs צריכה להופיע בדיוק הכתובת שבלוח ההגדרות |
-| "Access blocked" | מסך ההסכמה במצב Testing: מוסיפים את החשבון ל־**Test users**, או **Publish app** |
+| No Google button | `GOOGLE_CLIENT_ID` or `GOOGLE_CLIENT_SECRET` is missing, or there was no Redeploy / restart |
+| "Available at…" instead of a button | The site was opened at an address other than `BASE_URL`. Open the address in the message |
+| `redirect_uri_mismatch` | Authorized redirect URIs must contain exactly the address shown in the settings panel |
+| "Access blocked" | The consent screen is in Testing: add the account to **Test users**, or **Publish app** |

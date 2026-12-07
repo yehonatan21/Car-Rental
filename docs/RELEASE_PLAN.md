@@ -93,7 +93,7 @@ registrations are deleted after 30 days · D4 Vercel only · D5 (pickup/return) 
    - `checkVehicle()` refuses new requests and approvals while `status = 'service'`.
    - The vehicle page lists the approved bookings that fall in the service period, so the manager can contact those people.
    - "Back in service" is one button.
-2. **First start without a fake car:** no `00-000-00` vehicle is created; until a car is entered, the admin dashboard shows "הוספת הרכב" (add the car) and booking is closed.
+2. **First start without a fake car:** no `00-000-00` vehicle is created; until a car is entered, the admin dashboard shows "Add the car" and booking is closed.
 3. **Requests nobody handles:** escalation emails to every manager after `pending_alert_hours`, and again after twice that time, through the R1 queue.
 4. **Concurrency tests on the hosted database:** two managers approving overlapping requests at the same moment; an automatic approval racing a new request; a transaction that times out.
 
@@ -108,7 +108,7 @@ booking wait for a recorded return. Photos are kept a year after the return. See
 - `bookings`: `picked_up_at`, `returned_at`, `odometer_start` and `odometer_end`, `fuel_start` and `fuel_end`, and `damage_note`.
 - New table `booking_photos`, using the existing storage.
 - New status `active` (picked up). A booking becomes `completed` on return, not just because its end time passed. Late returns are flagged, and the manager is alerted after 30 minutes.
-- Driver screens: "איסוף הרכב" (pick up the car) and "החזרת הרכב" (return the car) on the booking, phone-first, with photos taken by the camera.
+- Driver screens: "Pick up the car" and "Return the car" on the booking, phone-first, with photos taken by the camera.
 - Manager screens: pickup and return details on the booking page; the late-returns list on the dashboard.
 
 **Done when:** every booking from 01/2027 has a confirmed return, or a late-return alert.
@@ -133,7 +133,7 @@ booking wait for a recorded return. Photos are kept a year after the return. See
 3. **Leftovers:** the 2FA columns are no longer read or written, and new databases don't have them. **Next release:**
    drop them from existing databases (`ALTER TABLE … DROP COLUMN`, guarded by `PRAGMA table_info`). It's a separate
    release so that a still-running older instance never meets a missing column during a deploy.
-4. **Reports for managers** (the useful part of the removed agent, safely): an "דוחות" (reports) page with utilization, booked hours, idle days, busiest times, approval turnaround, cancellations, late returns (after R4) and the car's downtime. Fixed queries only, with no personal data in exports.
+4. **Reports for managers** (the useful part of the removed agent, safely): a "Reports" page with utilization, booked hours, idle days, busiest times, approval turnaround, cancellations, late returns (after R4) and the car's downtime. Fixed queries only, with no personal data in exports.
 
 ## Operations (alongside R1 and R2)
 

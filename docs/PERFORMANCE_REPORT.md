@@ -30,7 +30,7 @@ What changed:
    `booking_history(booking_id)`, `audit_log(target_type, target_id)`, `sessions(user_id)`.
 2. **Reports:** the daily usage loop visits only the days each booking covers.
 3. **Paging:** users and bookings 50 per page (the pager keeps the filters); the dashboard shows 10 rows per list with
-   "לכל N …" links.
+   "All N …" links.
 4. **Calendar windows:** rendered only for pending requests that are drawn on the calendar (the month cell shows 3 a
    day); the month grid computes each day's bounds once instead of once per booking.
 5. **Static files** from Vercel's CDN with long caching.

@@ -17,7 +17,7 @@ feature reaches all clients at once, and each keeps its own data and settings.
 Run it on your computer, in this repository:
 
 ```bash
-npm run new-client -- --slug bne-adam --name "גמח רכב בני אדם" --admin-email admin@example.org \
+npm run new-client -- --slug bne-adam --name "Bnei Adam Car Gemach" --admin-email admin@example.org \
   --color "#1d4ed8" --contact-phone 050-1234567 --smtp-user gmach.car.bne.adam@gmail.com
 ```
 
@@ -59,7 +59,7 @@ On Windows (PowerShell), for the current window only:
 ```powershell
 $env:TURSO_API_TOKEN="…"; $env:TURSO_ORG="transcendent-libra-tnghvv"; $env:VERCEL_TOKEN="…"; $env:VERCEL_TEAM_ID="team_…"
 $env:CLIENT_SMTP_PASS="abcd efgh ijkl mnop"   # optional: the client mailbox's Gmail app password
-npm run new-client -- --slug bne-adam --name "גמח רכב בני אדם" --admin-email admin@example.org
+npm run new-client -- --slug bne-adam --name "Bnei Adam Car Gemach" --admin-email admin@example.org
 ```
 
 The Vercel project must be able to read the GitHub repository: the Vercel GitHub app has to have access to it (it
@@ -77,7 +77,7 @@ already does if your first project deploys from it).
 
 ## What each client configures by itself
 
-In its own instance, the client's admin sets in **Settings → הארגון ומיתוג** (Organization):
+In its own instance, the client's admin sets in **Settings → Organization and branding**:
 
 - name, sender name in e-mails, main colour (too-light colours are darkened so text stays readable), logo (also used
   as the browser tab icon), contact phone and e-mail, the welcome text on the home page;

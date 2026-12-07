@@ -35,9 +35,9 @@ On the site you already have, add these Production variables in Vercel, then Red
 | `TURSO_API_TOKEN` (Sensitive), `TURSO_ORG` | to create client databases |
 | `VERCEL_TOKEN` (Sensitive), `VERCEL_TEAM_ID` | to create client projects |
 
-You then get a **מרכז ניהול** item in your admin menu, with:
+You then get a **Console** item in your admin menu, with:
 - the clients list, new client, sign in to a client's site, passwords, suspend and delete;
-- **חיבורים** (connections), to check the keys.
+- **Connections**, to check the keys.
 
 The site's other managers don't see it, and the site works for everyone as before. The list of clients is kept in this
 site's own database. A separate console (below) is needed only if you want it apart from any client's site.
@@ -88,14 +88,14 @@ Where to get the keys:
    | `CLIENT_REPO` | `yehonatan21/Car-Rental` (optional: by default, the console's own repository) |
    | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | optional: e-mails from the console; new clients can share this mailbox, with their own sender name |
 
-4. **Deploy**, open the address and sign in. **Settings** (הגדרות) has three tabs:
-   - **חיבורים** (connections): **Check connections** should show Turso and Vercel as connected.
-   - **מיילים** (mail): shows the mail settings read from the `SMTP_*` variables, with a **test e-mail** button.
-   - **התחברות ומנהל ראשי** (sign-in and main admin): shows the main admin from `ADMIN_EMAIL`, and Google sign-in.
+4. **Deploy**, open the address and sign in. **Settings** has three tabs:
+   - **Connections**: **Check connections** should show Turso and Vercel as connected.
+   - **Mail**: shows the mail settings read from the `SMTP_*` variables, with a **test e-mail** button.
+   - **Sign-in and main admin**: shows the main admin from `ADMIN_EMAIL`, and Google sign-in.
 
 ## 2. Add the site you already have
 
-**Clients → Add existing site** (הוספת אתר קיים):
+**Clients → Add existing site**:
 - name;
 - a short id (e.g. `bne-adam`; do not change it later);
 - its address (e.g. `https://car-rental-brown-kappa.vercel.app`);
@@ -111,7 +111,7 @@ About a minute later the page shows the site's numbers and managers.
 
 ## 3. A new client
 
-**New client** (לקוח חדש) needs:
+**New client** needs:
 - the client's name;
 - a short id: lower-case English letters, digits and `-`; the address becomes `car-rental-<id>.vercel.app`;
 - the manager's e-mail;
@@ -128,7 +128,7 @@ registered with Google, so nothing changes in Google Cloud. That address is the 
 signs in through the main site (`GOOGLE_RELAY_URL` on the console): then it is the main site's, and the console adds
 the new client's addresses to the main site's `GOOGLE_RELAY_ALLOWED` (a plain variable in Vercel) and rebuilds the main
 site, so the main site passes the sign-ins on. For a site that already exists (e.g. one added with **Add existing
-site**), **Copy Google settings** (העתקת הגדרות Google) on its page does all of it: the site's Google variables, the
+site**), **Copy Google settings** on its page does all of it: the site's Google variables, the
 main site's list, and both rebuilt. Without shared sign-in,
 in Google Cloud Console → Credentials → your OAuth client, add the client's address as an Authorized JavaScript origin
 and `https://<address>/auth/google/callback` as an Authorized redirect URI. The client page shows the exact value.
@@ -142,21 +142,21 @@ address to the main site's `GOOGLE_RELAY_ALLOWED`.
 
 | Task | Where |
 |---|---|
-| See all clients and what waits for approval | Clients (לקוחות) |
-| Work inside a client's site | its row → **Sign in as manager** (כניסה כמנהל); you become one of its managers, and it is logged in its audit log |
-| Add, re-invite or remove a client's manager | client page → **Site managers** (מנהלי האתר) |
-| Name, colour, logo, contacts | client page → **Name, look and contact details** (שם, מראה ופרטי קשר). The client's managers can also change these in their own Settings |
-| Close a site temporarily | client page → **Suspend** (השהיית האתר), with a message for visitors |
-| Apply new code or new variables to one site | client page → **Rebuild** (בנייה מחדש). A push to `main` rebuilds all sites anyway |
-| Set a new password for any user of a client site | **Main admin only.** On the client's page, go to **Site users** (משתמשי האתר) → search → **New password** (סיסמה חדשה). The user is signed out everywhere. Optionally they get an e-mail that the password was changed; the password itself is never sent |
-| Set a new password for a console admin (or yourself) | **Main admin only.** **Console admins** (מנהלי המרכז) → **New password** (סיסמה חדשה) |
-| Add another console admin | **Console admins** (מנהלי המרכז) |
-| Replace a site's database key | client page → **Replace database key** (החלפת מפתח מסד הנתונים). The old key stops working at once and the site is rebuilt with a new one, valid for a year; the site is unavailable for about a minute. The client page shows each key's expiry and warns a month before |
-| Remove a client | client page → **Delete client** (מחיקת הלקוח); type its id. **Full delete** removes its Vercel project and database, with all its data, permanently. To keep a backup first: `turso db shell car-rental-<id> .dump > backup.sql` |
+| See all clients and what waits for approval | Clients |
+| Work inside a client's site | its row → **Sign in as manager**; you become one of its managers, and it is logged in its audit log |
+| Add, re-invite or remove a client's manager | client page → **Site managers** |
+| Name, colour, logo, contacts | client page → **Name, look and contact details**. The client's managers can also change these in their own Settings |
+| Close a site temporarily | client page → **Suspend**, with a message for visitors |
+| Apply new code or new variables to one site | client page → **Rebuild**. A push to `main` rebuilds all sites anyway |
+| Set a new password for any user of a client site | **Main admin only.** On the client's page, go to **Site users** → search → **New password**. The user is signed out everywhere. Optionally they get an e-mail that the password was changed; the password itself is never sent |
+| Set a new password for a console admin (or yourself) | **Main admin only.** **Console admins** → **New password** |
+| Add another console admin | **Console admins** |
+| Replace a site's database key | client page → **Replace database key**. The old key stops working at once and the site is rebuilt with a new one, valid for a year; the site is unavailable for about a minute. The client page shows each key's expiry and warns a month before |
+| Remove a client | client page → **Delete client**; type its id. **Full delete** removes its Vercel project and database, with all its data, permanently. To keep a backup first: `turso db shell car-rental-<id> .dump > backup.sql` |
 
 ## Monitoring
 
-**Monitoring** (ניטור, in the console's menu, `/master/metrics`) has a green / amber / red mark on each number
+**Monitoring** (in the console's menu, `/master/metrics`) has a green / amber / red mark on each number
 (amber from 80% of a limit, red from 95%):
 
 - **Databases (Turso):** plan, credit balance, billing period, unpaid invoices or blocked reads/writes, and this month's
@@ -169,18 +169,18 @@ address to the main site's `GOOGLE_RELAY_ALLOWED`.
 - **Scheduled jobs:** when each site last ran them (amber after 30 minutes: the cron-job.org schedule is not running).
 - **Per site:** response time, database size and rows, stored files, its Turso usage and Vercel requests this month,
   e-mails today, server errors in the last 24 hours, and the database key's expiry.
-- **Requests in the last 24 hours** (בקשות ב־24 שעות), per site, measured by the site itself: how long 95% of its
+- **Requests in the last 24 hours**, per site, measured by the site itself: how long 95% of its
   visitors' requests took, the median, how much of that time was the database, and how many requests. Files, the
   health check and the console's own calls are not counted. Kept per hour for 30 days (`request_stats`, counts only:
   no addresses, users or pages). These are the numbers behind the database-driver decision in
   [PRE_RELEASE_REVIEW.md](PRE_RELEASE_REVIEW.md) (item 1).
 - **Server errors (24 hours):** each kind of error on every site and the console: the message, the page, where in the
-  code, how many times, and the code's lines (under "מקום בקוד"). A site keeps its errors in its own database for 30
+  code, how many times, and the code's lines (under "Location in the code"). A site keeps its errors in its own database for 30
   days (`error_log`), grouped by kind; nothing about the user or the request is kept (docs/privacy.md).
-  **Mark as handled** (סמן כטופל, or סמן הכל כטופל) hides an error once it has been dealt with; it comes back, marked
-  "חזרה" and e-mailed once, if the same error happens again after that.
+  **Mark as handled** (or **Mark all as handled**) hides an error once it has been dealt with; it comes back, marked
+  "Came back" and e-mailed once, if the same error happens again after that.
 
-The account numbers are read at most every 5 minutes; **Refresh** (רענון) reads them now. Sites report counts only, never
+The account numbers are read at most every 5 minutes; **Refresh** reads them now. Sites report counts only, never
 personal data.
 
 ### The scheduled run (every 10 minutes)

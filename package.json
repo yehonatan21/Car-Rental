@@ -20,7 +20,7 @@
     "test:race": "node --no-warnings --test --test-concurrency=1 \"test/race/*.race.js\""
   },
   "engines": {
-    "node": ">=22.13"
+    "node": ">=22.13 <27"
   },
   "dependencies": {
     "@simplewebauthn/server": "^14.1.0",

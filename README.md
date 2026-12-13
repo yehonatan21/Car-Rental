@@ -10,7 +10,7 @@ the sites.
 
 ## Running it on your computer
 
-Requires Node.js 22.13 or later.
+Requires Node.js 22.13 or later, up to Node.js 26 (CI tests 22, 24 and 26; the sites run on 26).
 
 - **Windows:** double-click `start.cmd`
 - **Mac/Linux:** `./start.sh`

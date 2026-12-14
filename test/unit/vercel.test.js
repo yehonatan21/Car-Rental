@@ -107,6 +107,7 @@ test('vercel.json routes everything to the function and does not publish the sou
   assert.match(v.functions['api/index.js'].includeFiles, /node_modules\/@libsql\/linux-\*-gnu/, 'native libsql binary (loaded by computed name) is bundled');
   assert.doesNotMatch(v.functions['api/index.js'].includeFiles, /musl|@libsql\}/, 'not the musl build (Vercel runs glibc): it doubled every deployment\'s size');
   assert.equal(v.ignoreCommand, 'node scripts/vercel-ignore-build.js');
+  assert.equal(v.installCommand, 'node scripts/vercel-install.js');
   assert.deepEqual(v.crons.map((c) => c.path), ['/internal/cron']);
   const cache = (has) => v.headers.find((h) => h.source === '/static/(.*)' && h[has])?.headers.find((x) => x.key === 'Cache-Control')?.value;
   assert.equal(cache('has'), 'public, max-age=31536000, immutable', 'versioned files: a year');
@@ -279,4 +280,12 @@ test('Vercel deploys production only: main is always built, no other branch', ()
   assert.equal(build({ VERCEL_GIT_COMMIT_REF: 'main' }, []), true, 'a redeploy of the same commit (e.g. new variables) is built');
   assert.equal(build({ VERCEL_GIT_COMMIT_REF: 'main' }, null), true, 'unknown changes: built, to be safe');
   assert.equal(build({}, null), true, 'deployments made through the API or CLI are built');
+});
+
+test('Vercel installs without npm_config_cache_dir, which npm does not know (it warned on every build)', () => {
+  const { installEnv } = require('../../scripts/vercel-install');
+  const env = installEnv({ PATH: '/bin', npm_config_cache_dir: '/vercel/.yarn', NPM_CONFIG_CACHE_DIR: 'x', 'npm_config_cache-dir': 'y',
+    npm_config_cache: '/vercel/.npm', npm_config_registry: 'https://registry.npmjs.org/' });
+  assert.deepEqual(env, { PATH: '/bin', npm_config_cache: '/vercel/.npm', npm_config_registry: 'https://registry.npmjs.org/' },
+    'only cache-dir goes: npm\'s own cache and every other setting stay');
 });

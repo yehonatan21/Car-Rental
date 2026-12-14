@@ -5,6 +5,7 @@
     "fra1"
   ],
   "ignoreCommand": "node scripts/vercel-ignore-build.js",
+  "installCommand": "node scripts/vercel-install.js",
   "git": {
     "deploymentEnabled": {
       "dev": false,

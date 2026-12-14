@@ -94,6 +94,10 @@ single push rebuilds every client's site. Two settings in this repository do thi
 - `vercel.json` → `ignoreCommand` runs `scripts/vercel-ignore-build.js`, which skips the build of any other branch. Every deployment of `main` is built (a redeploy to apply new
   variables must never be skipped).
 
+`vercel.json` → `installCommand` runs `scripts/vercel-install.js`: the same `npm install` Vercel runs by default, without
+the `npm_config_cache_dir` variable Vercel's build machine sets (a Yarn setting npm does not know, which made every
+build warn `Unknown env config "cache-dir"`).
+
 To try a change before production, run it locally (`npm run dev`). To get Vercel previews back, remove those two
 settings.
 

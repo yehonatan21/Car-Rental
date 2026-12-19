@@ -39,41 +39,82 @@ const STALE = /connection closed before message completed|STREAM_EXPIRED|stream 
 const WRITE = /^\s*(INSERT|UPDATE|DELETE|REPLACE|UPSERT)\b/i;
 // Idle longer than this: start a new connection instead of reusing one the other side has likely closed.
 const IDLE_MS = 60 * 1000;
+// Turso's gateway answering 502/503/504: for a moment it could not reach the server that holds the database (seen in
+// production as `status=502 Bad Gateway, body={"error":"connect to upstream failed"}`, and "upstream forward failed").
+// "connect to upstream failed": the request never left the gateway, so it is sent again even when it is a write.
+const NOT_SENT = /connect to upstream failed/i;
+// Any other gateway error may have reached the database: tried again only when nothing is changed (reads, prepare).
+const GATEWAY = /status=50[234]\b|upstream forward failed/i;
+// Before trying again after a gateway error: long enough for a blip to pass, short enough not to be noticed.
+const GATEWAY_WAIT_MS = 300;
+
+/** Blocks for ms (the libsql driver is synchronous, so the step around it already blocks while it waits on the network). */
+function pause(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/**
+ * Whether a failed step may be tried again on a new connection: 'gateway' (wait first), 'stale' (at once) or false.
+ * write: the step may change data, so only an error that proves nothing was sent counts.
+ */
+function retryable(err, write) {
+  const msg = String(err?.message || err);
+  if (NOT_SENT.test(msg)) return 'gateway';
+  if (write) return false;
+  if (GATEWAY.test(msg)) return 'gateway';
+  return STALE.test(msg) ? 'stale' : false;
+}
 
 /**
  * open() makes a connection. Steps that are safe to repeat (preparing a statement, reading) are tried once more on a
- * new connection when the old one turns out to be stale. A write (run, exec) is not repeated: it may have reached the
- * database before the connection broke, so it fails as before rather than risk doing it twice.
+ * new connection when the old one turns out to be stale, or when Turso's gateway briefly fails (after a short wait). A
+ * write (run, exec) is repeated only when the gateway says it never reached the database ("connect to upstream
+ * failed"): otherwise it may have been done already, so it fails as before rather than risk doing it twice.
+ * wait: how a retry after a gateway error waits (the tests pass their own).
  */
-function wrapLibsql(open) {
-  let conn = open();
+function wrapLibsql(open, { wait = pause } = {}) {
+  let conn = null;
   let lastUsed = Date.now();
   // Inside BEGIN … COMMIT the connection is never changed: the transaction lives on it, and a statement moved to a
   // new connection would be saved outside the transaction. A stale connection there fails the transaction instead.
   let inTransaction = false;
+  // At start-up a gateway error does not stop the server: the first step opens the connection again.
+  try {
+    conn = open();
+  } catch (err) {
+    if (!retryable(err, false)) throw err;
+    console.warn('[db] could not connect at start-up, connecting on first use:', String(err.message).slice(0, 160));
+  }
   const fresh = () => {
-    if (!inTransaction && Date.now() - lastUsed > IDLE_MS) conn = open();
+    if (!conn || (!inTransaction && Date.now() - lastUsed > IDLE_MS)) conn = open();
     lastUsed = Date.now();
     return conn;
   };
-  const retry = (fn) => {
+  /** After a failed step: a new connection to try it again on, or the error thrown when it may not be repeated. */
+  const again = (err, write) => {
+    const kind = inTransaction ? false : retryable(err, write);
+    if (!kind) throw err;
+    console.warn(`[db] ${kind === 'gateway' ? 'database gateway error' : 'stale connection'}, trying again on a new connection:`,
+      String(err?.message || err).slice(0, 160));
+    if (kind === 'gateway') wait(GATEWAY_WAIT_MS);
+    conn = open();
+    lastUsed = Date.now();
+    return conn;
+  };
+  const retry = (fn, write = false) => {
     try {
       return fn(fresh());
     } catch (err) {
-      if (inTransaction || !STALE.test(String(err?.message || err))) throw err;
-      console.warn('[db] stale connection, trying again on a new one:', String(err.message).slice(0, 120));
-      conn = open();
-      lastUsed = Date.now();
-      return fn(conn);
+      return fn(again(err, write));
     }
   };
   return {
     remote: true,
     exec: (sql) => {
-      const c = fresh();
       const ends = /^\s*(COMMIT|END|ROLLBACK)\b/i.test(sql);
       try {
-        const r = track(() => c.exec(sql));
+        // A statement run with exec may change data: repeated only when it never reached the database.
+        const r = track(() => retry((c) => c.exec(sql), true));
         if (/^\s*BEGIN\b/i.test(sql)) inTransaction = true;
         return r;
       } finally {
@@ -82,22 +123,25 @@ function wrapLibsql(open) {
     },
     prepare(sql) {
       const stmt = retry((c) => c.prepare(sql));
-      // A write read back through get()/all() (INSERT … RETURNING) is still a write: never repeated, like run().
+      // A write read back through get()/all() (INSERT … RETURNING) is still a write: repeated only like run().
       const writes = WRITE.test(sql);
-      const read = (method, p) => {
+      const step = (method, p, write = writes) => {
         try {
           return stmt[method](normalize(p));
         } catch (err) {
-          if (inTransaction || writes || !STALE.test(String(err?.message || err))) throw err;
-          console.warn('[db] stale connection on a read, trying again on a new one');
-          return retry((c) => c.prepare(sql))[method](normalize(p));
+          if (!inTransaction && retryable(err, write) === 'stale') {
+            // Prepared again, on a new connection only if preparing fails too (as before gateway errors were handled).
+            console.warn('[db] stale connection on a read, trying again on a new one');
+            return retry((c) => c.prepare(sql))[method](normalize(p));
+          }
+          return again(err, write).prepare(sql)[method](normalize(p));
         }
       };
       return {
-        get: (...p) => track(() => cleanRow(read('get', p))),
-        all: (...p) => track(() => read('all', p).map(cleanRow)),
+        get: (...p) => track(() => cleanRow(step('get', p))),
+        all: (...p) => track(() => step('all', p).map(cleanRow)),
         run: (...p) => {
-          const r = track(() => stmt.run(normalize(p)));
+          const r = track(() => step('run', p, true)); // run() always counts as a write
           return { changes: r.changes, lastInsertRowid: Number(r.lastInsertRowid) };
         },
       };
@@ -145,4 +189,4 @@ function openDatabase() {
   return db;
 }
 
-module.exports = { openDatabase, normalize, cleanRow, wrapLibsql, STALE };
+module.exports = { openDatabase, normalize, cleanRow, wrapLibsql, retryable, STALE };

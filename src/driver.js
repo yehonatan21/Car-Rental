@@ -47,8 +47,6 @@ const NOT_SENT = /connect to upstream failed/i;
 const GATEWAY = /status=50[234]\b|upstream forward failed/i;
 // Before trying again after a gateway error: long enough for a blip to pass, short enough not to be noticed.
 const GATEWAY_WAIT_MS = 300;
-// How many prepared statements are kept for reuse (see prepareOn). The app has a few hundred distinct statements.
-const STATEMENT_CACHE = 500;
 
 /** Blocks for ms (the libsql driver is synchronous, so the step around it already blocks while it waits on the network). */
 function pause(ms) {
@@ -110,25 +108,6 @@ function wrapLibsql(open, { wait = pause } = {}) {
       return fn(again(err, write));
     }
   };
-  // Prepared statements, kept per connection and reused. Preparing is a round trip of its own to a hosted database
-  // (as long as running the statement), and the app prepares its statements anew on every call: without this, each
-  // query costs two round trips. A new connection starts an empty cache (a statement belongs to its connection).
-  // Inside BEGIN … COMMIT nothing comes from the cache or goes into it: with libsql, running a statement prepared
-  // before BEGIN inside the transaction breaks it (sqld 0.24: the transaction is gone, ROLLBACK fails, the write lost).
-  const cache = new Map();
-  let cacheFor = null;
-  const prepareOn = (c, sql) => {
-    if (inTransaction) return c.prepare(sql);
-    if (c !== cacheFor) { cache.clear(); cacheFor = c; }
-    let stmt = cache.get(sql);
-    if (!stmt) {
-      stmt = c.prepare(sql);
-      // A few statements are built with a varying number of placeholders: bounded, the oldest go first.
-      if (cache.size >= STATEMENT_CACHE) cache.delete(cache.keys().next().value);
-      cache.set(sql, stmt);
-    }
-    return stmt;
-  };
   return {
     remote: true,
     exec: (sql) => {
@@ -143,7 +122,7 @@ function wrapLibsql(open, { wait = pause } = {}) {
       }
     },
     prepare(sql) {
-      const stmt = retry((c) => prepareOn(c, sql));
+      const stmt = retry((c) => c.prepare(sql));
       // A write read back through get()/all() (INSERT … RETURNING) is still a write: repeated only like run().
       const writes = WRITE.test(sql);
       const step = (method, p, write = writes) => {
@@ -153,10 +132,9 @@ function wrapLibsql(open, { wait = pause } = {}) {
           if (!inTransaction && retryable(err, write) === 'stale') {
             // Prepared again, on a new connection only if preparing fails too (as before gateway errors were handled).
             console.warn('[db] stale connection on a read, trying again on a new one');
-            cache.delete(sql); // prepared anew, not taken from the cache: that is what finds the connection dead
-            return retry((c) => prepareOn(c, sql))[method](normalize(p));
+            return retry((c) => c.prepare(sql))[method](normalize(p));
           }
-          return prepareOn(again(err, write), sql)[method](normalize(p));
+          return again(err, write).prepare(sql)[method](normalize(p));
         }
       };
       return {

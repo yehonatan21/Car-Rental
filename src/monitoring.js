@@ -23,8 +23,10 @@ const meter = (used, limit) => ({ used, limit, pct: limit ? Math.round((used / l
 
 async function tursoAccount(names) {
   const { call, org } = provision.turso(env(), fetchImpl);
-  const [o, sub, plans, inv, usage, ...each] = await Promise.all([
-    call('GET', `/organizations/${org}`), call('GET', `/organizations/${org}/subscription`), call('GET', `/organizations/${org}/plans`),
+  // The organization from the list of organizations: the same fields, in about 60 ms, where GET /organizations/{org}
+  // takes about 1.5 s (measured December 2026), the slowest step of the console's scheduled run.
+  const [orgs, sub, plans, inv, usage, ...each] = await Promise.all([
+    call('GET', '/organizations'), call('GET', `/organizations/${org}/subscription`), call('GET', `/organizations/${org}/plans`),
     call('GET', `/organizations/${org}/invoices`), call('GET', `/organizations/${org}/usage`),
     ...names.map((n) => call('GET', `/organizations/${org}/databases/${encodeURIComponent(n)}/usage`).catch(() => null)),
   ]);
@@ -32,7 +34,8 @@ async function tursoAccount(names) {
   const quota = (plans.data?.plans || []).find((p) => p.name === s.plan)?.quotas || {};
   const u = usage.data?.organization?.usage || {};
   const perDb = Object.fromEntries(names.map((n, i) => [n, each[i]?.data?.database?.usage || null]).filter(([, u]) => u));
-  const org_ = o.data?.organization || {};
+  const slug = decodeURIComponent(org);
+  const org_ = (Array.isArray(orgs.data) ? orgs.data : []).find((x) => x?.slug === slug || x?.name === slug) || {};
   return {
     plan: s.plan || org_.plan_id || null,
     period: { start: s.current_billing_period_start || null, end: s.current_billing_period_end || null },

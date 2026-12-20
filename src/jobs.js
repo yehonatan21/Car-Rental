@@ -124,10 +124,9 @@ async function runJobs({ by = 'timer' } = {}) {
   require('./errors').flush(); // repeats of an error held back in this process (errors.js), so the counts catch up
   const after = await mail.drainOutbox(); // anything that failed just now and is already due (none, normally)
   const ms = Date.now() - started;
-  const set = db.prepare('INSERT INTO job_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
-  set.run('last_run', time.stamp());
-  set.run('last_run_by', by);
-  set.run('last_run_ms', String(ms));
+  // One statement, one round trip to a hosted database.
+  db.prepare(`INSERT INTO job_state (key, value) VALUES ('last_run', ?), ('last_run_by', ?), ('last_run_ms', ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(time.stamp(), by, String(ms));
   return { ...summary, mail_sent: before.sent + after.sent, mail_failed: before.failed + after.failed, mail_waiting: after.waiting, ms };
 }
 

@@ -162,16 +162,20 @@ test('provisioning: a provider that does not answer gives a clear error with the
 
 test('scheduled jobs on a normal server: run at once, then on a timer; a failing run is logged and recorded', async (t) => {
   const jobs = require('../../src/jobs');
+  // A run lets the event loop turn between its steps (jobs.js breathe()), so it takes a few turns, and longer on a
+  // busy machine against a hosted database: wait for what it does, not for a fixed time.
+  const until = async (done) => { for (let i = 0; i < 500 && !done(); i++) await new Promise((ok) => setTimeout(ok, 10)); };
   const timer = jobs.startJobs(60_000);
   clearInterval(timer);
-  await new Promise((ok) => setTimeout(ok, 50)); // let the first run finish
+  await until(() => jobs.lastRun()); // the first run finished
   assert.ok(jobs.lastRun());
   const logged = t.mock.method(console, 'error', () => {});
   t.mock.method(console, 'log', () => {});
   failingDb(t, /FROM bookings/);
   clearInterval(jobs.startJobs(60_000));
-  await new Promise((ok) => setTimeout(ok, 50));
-  assert.ok(logged.mock.calls.some((c) => c.arguments[0] === '[jobs]'));
+  const failed = () => logged.mock.calls.some((c) => c.arguments[0] === '[jobs]');
+  await until(failed);
+  assert.ok(failed());
   db.prepare.mock.restore();
   assert.ok(db.prepare("SELECT COUNT(*) AS n FROM error_log WHERE where_ = 'jobs'").get().n >= 1);
 });

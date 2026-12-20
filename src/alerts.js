@@ -134,10 +134,20 @@ const open = () => db.prepare('SELECT * FROM alerts ORDER BY level DESC, since')
  */
 async function snapshot({ fresh = false, live = fresh } = {}) {
   const clients = master.list();
-  const statuses = await master.statusAll(clients, live ? { maxAgeMs: 0 } : {});
   const ownDb = master.databaseName({}, require('./db').storageInfo().host);
-  const dbNames = statuses.map((st, i) => master.databaseName(clients[i], (st.online ? st.data : st.last)?.storage?.host)).concat(ownDb);
-  const acc = await monitoring.accounts({ fresh, databases: dbNames });
+  const names = (hosts) => clients.map((c, i) => master.databaseName(c, hosts[i])).concat(ownDb);
+  const lastHost = (c) => { try { return JSON.parse(c.last_status || 'null')?.storage?.host; } catch { return undefined; } };
+  // The accounts (Turso, Vercel: about a second) are asked at the same time as the sites, not after them: the
+  // databases they need are known from the client list and each site's last status. Only when a site's live status
+  // names another database (a new site, a moved database) are they asked again, for the right ones.
+  const known = names(clients.map(lastHost));
+  const [statuses, early] = await Promise.all([
+    master.statusAll(clients, live ? { maxAgeMs: 0 } : {}),
+    monitoring.accounts({ fresh, databases: known }),
+  ]);
+  const dbNames = names(statuses.map((st) => (st.online ? st.data : st.last)?.storage?.host));
+  const same = (a, b) => [...new Set(a.filter(Boolean))].sort().join() === [...new Set(b.filter(Boolean))].sort().join();
+  const acc = same(known, dbNames) ? early : await monitoring.accounts({ fresh, databases: dbNames });
   let own = null;
   try { own = require('./routes/manage').metrics(); } catch { /* the console's own numbers are optional */ }
   return { clients, statuses, acc, own, ownDb };

@@ -100,7 +100,7 @@ app.get('/healthz', (req, res) => {
 /**
  * HEALTHCHECK_URL (e.g. a healthchecks.io check): the console checks in after each scheduled run, so a schedule that
  * stopped (e.g. the cron-job.org job was paused or disabled after failures) is noticed by someone outside. A run where a site
- * did not answer reports "fail" with the sites' names. Never delays or breaks the run by more than 5 seconds.
+ * did not answer reports "fail" with the sites' names. Never breaks the run; on Vercel it is sent after the answer.
  */
 async function heartbeat(sites = []) {
   const url = String(process.env.HEALTHCHECK_URL || '').trim().replace(/\/+$/, '');
@@ -127,7 +127,8 @@ app.get('/internal/cron', async (req, res) => {
     config.master ? require('./alerts').run().catch((err) => { console.error('[alerts]', err); return { error: err.message }; }) : undefined,
   ]) : [];
   if (sites) console.log(`[jobs] cron: ${sites.filter((s) => s.ok).length}/${sites.length} sites ran their jobs`);
-  if (config.master) await heartbeat(sites);
+  // On Vercel the check-in goes out after the answer (waitUntil): the run's own time no longer waits on it.
+  if (config.master) await require('./later').inBackground(() => heartbeat(sites), 'heartbeat');
   res.json({ status: 'ok', ...own, sites, monitoring: alerts });
 });
 // A client's site suspended from the master console shows only a notice (routes/manage.js).

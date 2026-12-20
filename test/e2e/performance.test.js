@@ -68,7 +68,7 @@ test('the scheduled jobs read no whole table except the small ones (every clean-
   const scans = [];
   for (const sql of seen) {
     for (const { detail } of db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all()) {
-      const table = /^SCAN (\w+)/.exec(detail)?.[1];
+      const table = /^SCAN ([A-Za-z_]\w*)/.exec(detail)?.[1]; // not "SCAN 3 CONSTANT ROWS" (a VALUES list)
       if (table && !small.has(table)) scans.push(`${table}: ${sql.replace(/\s+/g, ' ').slice(0, 100)}`);
     }
   }

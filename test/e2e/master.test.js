@@ -77,7 +77,7 @@ const fake = http.createServer((req, res) => {
 });
 let keyChecks = 0;
 const monitoringAnswers = {
-  '/turso/v1/organizations/myorg': () => ({ organization: { plan_id: 'starter', blocked_reads: false, blocked_writes: false, payment_failing_since: { Valid: false } } }),
+  '/turso/v1/organizations': () => [{ slug: 'myorg', plan_id: 'starter', blocked_reads: false, blocked_writes: false, payment_failing_since: { Valid: false } }],
   '/turso/v1/organizations/myorg/subscription': () => ({ subscription: { plan: 'starter', overages: false, current_billing_period_start: '2026-11-01T04:00:00+00:00', current_billing_period_end: '2026-12-01T05:00:00+00:00' } }),
   '/turso/v1/organizations/myorg/plans': () => ({ plans: [{ name: 'starter', quotas: { rowsRead: 500000000, rowsWritten: 10000000, databases: 100, storage: 5000000000 } }] }),
   '/turso/v1/organizations/myorg/invoices': () => ({ credit_balance: '12.50', invoices: [] }),

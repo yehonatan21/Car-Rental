@@ -58,7 +58,7 @@ test('both accounts, with every field the APIs give', async (t) => {
     '/plans': { plans: [{ name: 'free', quotas: {} }, { name: 'scaler', quotas: { rowsRead: 100, rowsWritten: 100, storage: 1000, databases: 10 } }] },
     '/invoices': { credit_balance: '3.10', invoices: [{ status: 'paid' }, { status: 'void' }, { status: 'open' }, {}] },
     '/organizations/org/usage': { organization: { usage: { rows_read: 85, rows_written: 96, storage_bytes: 10, databases: 1 } } },
-    '/organizations/org': { organization: { plan_id: 'ignored', blocked_reads: true, blocked_writes: false, payment_failing_since: { Valid: true }, overages: true } },
+    '/v1/organizations': [{ slug: 'other', blocked_writes: true }, { slug: 'org', plan_id: 'ignored', blocked_reads: true, blocked_writes: false, payment_failing_since: { Valid: true }, overages: true }],
     '/v2/user': { user: { billing: { plan: 'hobby', status: 'active' }, softBlock: { reason: 'fair use' } } },
     '/v2/usage': {
       data: [
@@ -104,7 +104,7 @@ test('both accounts, with every field the APIs give', async (t) => {
 test('sparse answers: missing fields read as nothing, not as errors', async (t) => {
   setEnv();
   route(t, {
-    '/subscription': null, '/plans': {}, '/invoices': {}, '/organizations/org/usage': {}, '/organizations/org': { organization: { plan_id: 'starter', overages: true } },
+    '/subscription': null, '/plans': {}, '/invoices': {}, '/organizations/org/usage': {}, '/v1/organizations': [{ name: 'org', plan_id: 'starter', overages: true }],
     '/v2/user': {}, '/v2/usage': {},
   });
   const a = await monitoring.accounts({ fresh: true });
@@ -123,7 +123,7 @@ test('sparse answers: missing fields read as nothing, not as errors', async (t) 
   assert.equal(ve.blockReason, null);
   assert.equal(ve.errorRate, 0, 'no invocations: no division by zero');
 
-  route(t, { '/organizations/org': {}, '/v2/user': {}, '/v2/usage': {}, '/subscription': {}, '/plans': {}, '/invoices': {}, '/usage': {} });
+  route(t, { '/v2/user': {}, '/v2/usage': {}, '/subscription': {}, '/plans': {}, '/invoices': {}, '/usage': {}, '/v1/organizations': {} });
   assert.equal((await monitoring.accounts({ fresh: true })).turso.data.plan, null);
 });
 

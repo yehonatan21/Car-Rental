@@ -119,13 +119,17 @@ async function heartbeat(sites = []) {
 app.get('/internal/cron', async (req, res) => {
   const secret = process.env.CRON_SECRET;
   if (!secret || !sameSecret(req.get('authorization') || '', `Bearer ${secret}`)) return res.status(401).json({ error: 'unauthorized' });
-  const own = await runJobs({ by: 'cron' });
   const console_ = config.master || config.masterConsole;
+  // The sites are asked first, and this instance's own jobs run while they work: the sites' jobs take about half a
+  // second each, the console's own about as long, and before, the sites were only asked once the console's were done.
   // The console also checks for problems and e-mails its admins (src/alerts.js), alongside the sites' jobs.
-  const [sites, alerts] = console_ ? await Promise.all([
+  const others = console_ ? Promise.all([
     require('./master').runAllJobs(),
     config.master ? require('./alerts').run().catch((err) => { console.error('[alerts]', err); return { error: err.message }; }) : undefined,
-  ]) : [];
+  ]) : Promise.resolve([]);
+  others.catch(() => {}); // not "unhandled" while the own jobs run; awaited (and so thrown) just below
+  const own = await runJobs({ by: 'cron' });
+  const [sites, alerts] = await others;
   if (sites) console.log(`[jobs] cron: ${sites.filter((s) => s.ok).length}/${sites.length} sites ran their jobs`);
   // On Vercel the check-in goes out after the answer (waitUntil): the run's own time no longer waits on it.
   if (config.master) await require('./later').inBackground(() => heartbeat(sites), 'heartbeat');

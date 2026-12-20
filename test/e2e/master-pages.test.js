@@ -349,3 +349,23 @@ test('the scheduled run tells the health check which sites did not run their job
     hc.close();
   }
 });
+
+test('the scheduled run asks the sites before the console\'s own jobs are done, not after them', async (t) => {
+  process.env.CRON_SECRET = 'cron-order';
+  t.mock.method(console, 'log', () => {});
+  const lastRun = () => db.prepare("SELECT value FROM job_state WHERE key = 'last_run'").get()?.value;
+  db.prepare("INSERT INTO job_state (key, value) VALUES ('last_run', 'before') ON CONFLICT(key) DO UPDATE SET value = 'before'").run();
+  let seen = null;
+  try {
+    master.add({ slug: 'order', name: 'order', url: site('order.example.com', status(), {
+      'POST /api/manage/run-jobs': () => { seen = lastRun(); return [200, { ok: true, reminders: 0 }]; },
+    }) });
+    const r = await realFetch(`${srv.base}/internal/cron`, { headers: { authorization: 'Bearer cron-order' } });
+    assert.equal(r.status, 200);
+    assert.equal(seen, 'before', 'the site was asked while the console\'s own jobs were still running');
+    assert.notEqual(lastRun(), 'before', 'and the console\'s own jobs ran too');
+  } finally {
+    master.remove('order');
+    delete process.env.CRON_SECRET;
+  }
+});

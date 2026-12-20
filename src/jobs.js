@@ -18,11 +18,19 @@ const withUser = `SELECT b.*, u.first_name, u.last_name, u.email, v.plate, v.mak
 const claim = (sql, id) => db.prepare(sql).run(id).changes === 1;
 
 /**
+ * Lets the event loop run for a moment. The database calls are synchronous: without a pause the whole run holds the
+ * process, and requests started alongside it (the console asking its sites to run their jobs, /internal/cron) are not
+ * even sent before it ends. A pause at each step lets them go out and be answered while the run goes on.
+ */
+const breathe = () => new Promise((resolve) => setImmediate(resolve));
+
+/**
  * Sends an e-mail for each item, a few at a time (src/pool.js), not one after another. With `claimSql`, each item is
  * claimed just before its own e-mail (see claim() above), not all of them first: a run cut off midway (Vercel's
  * time limit) then leaves the ones it didn't get to for the next run. Resolves to how many were sent by this run.
  */
 async function sendEach(items, fn, claimSql) {
+  await breathe();
   const done = await mapLimit(items, mailConcurrency(), async (x) => {
     if (claimSql && !claim(claimSql, x.id)) return false;
     await fn(x);
@@ -40,6 +48,7 @@ function lastRun() {
 /** Runs everything that is due. `by` says what started it. Returns what it did, for the cron's answer and the logs. */
 async function runJobs({ by = 'timer' } = {}) {
   const started = Date.now();
+  await breathe();
   const summary = { reminders: 0, alerts: 0 };
   const s = getSettings();
   const now = time.now();

@@ -128,3 +128,36 @@ test('the snapshot goes on without the console\'s own numbers when they can\'t b
   assert.equal(s.own, null);
   assert.deepEqual(s.acc, quietAcc);
 });
+
+test('the accounts are asked alongside the sites, for the databases known before; again only when a site names another', async (t) => {
+  const master = require('../../src/master');
+  const monitoring = require('../../src/monitoring');
+  process.env.TURSO_ORG = 'org';
+  t.after(() => { delete process.env.TURSO_ORG; });
+  const host = (name) => ({ storage: { host: `${name}-org.turso.io` } });
+  const clients = [
+    { slug: 'a', last_status: JSON.stringify(host('db-a')) },
+    { slug: 'b', last_status: 'not json' }, // unreadable: no database known for it yet
+    { slug: 'c' },
+  ];
+  t.mock.method(master, 'list', () => clients);
+  const asked = [];
+  let sitesDone = false;
+  t.mock.method(monitoring, 'accounts', async ({ databases }) => {
+    asked.push({ databases: databases.filter(Boolean), whileSites: !sitesDone });
+    return quietAcc;
+  });
+  // Same databases live as known before: asked once, while the sites were still being asked.
+  t.mock.method(master, 'statusAll', async () => { await new Promise((r) => setImmediate(r)); sitesDone = true;
+    return [{ online: true, data: host('db-a') }, { online: false, kind: 'timeout' }, { online: false, last: null }]; });
+  await alerts.snapshot({ live: true });
+  assert.deepEqual(asked, [{ databases: ['db-a'], whileSites: true }]);
+
+  // A site's live status names a database not known before: asked again, for the right ones.
+  asked.length = 0; sitesDone = false;
+  master.statusAll.mock.mockImplementation(async () => { sitesDone = true;
+    return [{ online: true, data: host('db-a') }, { online: true, data: host('db-b') }, { online: false, last: host('db-c') }]; });
+  const s = await alerts.snapshot({ live: true });
+  assert.deepEqual(asked.map((a) => a.databases), [['db-a'], ['db-a', 'db-b', 'db-c']]);
+  assert.equal(s.acc, quietAcc);
+});

@@ -1,4 +1,5 @@
 'use strict';
+const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
@@ -9,9 +10,13 @@ process.env.TZ = process.env.APP_TIMEZONE || 'Asia/Jerusalem';
 
 // Vercel (serverless): the code directory is read-only and only os.tmpdir() is writable. It is wiped whenever
 // an instance is recycled, so data there is temporary (see `ephemeral` below and docs/vercel.md).
+// There the folder gets a random name, readable only by this process (mkdtemp, mode 0700), not a fixed
+// /tmp/car-rental: in a shared temp directory anyone could create a fixed name first, or point it elsewhere, and
+// receive the uploads (CodeQL js/insecure-temporary-file). Nothing needs it to be found again: it lives as long as
+// the instance.
 const onVercel = Boolean(process.env.VERCEL);
 const dataDir = path.resolve(process.env.DATA_DIR
-  || (onVercel ? path.join(os.tmpdir(), 'car-rental') : path.join(__dirname, '..', 'data')));
+  || (onVercel ? fs.mkdtempSync(path.join(os.tmpdir(), 'car-rental-')) : path.join(__dirname, '..', 'data')));
 const production = process.env.NODE_ENV === 'production';
 // The address people use: production deployments use the production domain; preview deployments (e.g. the dev
 // branch) their stable branch address (car-rental-git-dev-<team>.vercel.app), so links and Google sign-in stay on dev.

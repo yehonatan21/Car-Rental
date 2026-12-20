@@ -21,7 +21,11 @@ function configWith(env) {
 test('on Vercel, data goes to the temp directory and the public URL comes from Vercel', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-'));
   const c = configWith({ VERCEL: '1', VERCEL_URL: 'car-rental-abc.vercel.app', TMPDIR: tmp });
-  assert.equal(c.dataDir, path.join(tmp, 'car-rental'));
+  // A folder of its own with a random name, only for this process (not a fixed name in the shared temp directory).
+  assert.match(path.basename(c.dataDir), /^car-rental-\w{6}$/);
+  assert.equal(path.dirname(c.dataDir), tmp);
+  assert.equal(fs.statSync(c.dataDir).mode & 0o777, 0o700);
+  assert.notEqual(configWith({ VERCEL: '1', TMPDIR: tmp }).dataDir, c.dataDir, 'a new name each time');
   assert.equal(c.baseUrl, 'https://car-rental-abc.vercel.app');
   assert.equal(c.ephemeral, true);
   const prod = configWith({ VERCEL: '1', VERCEL_URL: 'x.vercel.app', VERCEL_PROJECT_PRODUCTION_URL: 'car-rental.vercel.app', TMPDIR: tmp });
@@ -86,7 +90,8 @@ test('the Vercel entry point serves the app without writing next to the code', a
     assert.match(login.body, /<script defer src="\/_vercel\/insights\/script.js"><\/script>/, 'Vercel Web Analytics on every page, when switched on');
     assert.match((await get('/privacy')).body, /Vercel Web Analytics/);
     assert.equal((await get('/static/style.css')).status, 200);
-    assert.ok(fs.existsSync(path.join(tmp, 'car-rental', 'app.db')), 'database in the temp dir');
+    const [dir] = fs.readdirSync(tmp).filter((n) => n.startsWith('car-rental-'));
+    assert.ok(dir && fs.existsSync(path.join(tmp, dir, 'app.db')), 'database in its own folder in the temp dir');
   } finally {
     child.kill();
     fs.rmSync(tmp, { recursive: true, force: true });

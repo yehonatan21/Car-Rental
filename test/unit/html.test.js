@@ -28,6 +28,10 @@ test('markdown renders the policy subset', () => {
   assert.match(out, /<blockquote>הערה<\/blockquote>/);
 });
 
+test('markdown: a list right after a paragraph, with no empty line between them', () => {
+  assert.equal(String(markdown('פסקה\n- א\n- ב')), '<p>פסקה</p>\n<ul><li>א</li><li>ב</li></ul>');
+});
+
 test('markdown escapes HTML in the source', () => {
   const out = String(markdown('## <img src=x onerror=alert(1)>\n\n<script>bad()</script> **<i>x</i>**'));
   assert.doesNotMatch(out, /<img|<script|<i>/);

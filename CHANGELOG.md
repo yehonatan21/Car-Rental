@@ -4,6 +4,40 @@ What changed in each release of the car rental app (every client site and the ma
 Releases follow the numbers in [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md); each one is tagged `vX.Y.Z` on `main`,
 which deploys every site at once.
 
+## 2.4.2 (20/12/2026)
+
+A short database interruption no longer fails a page, a safer folder for uploads on Vercel, and a faster scheduled run;
+no new features. These changes reached the sites one by one between 07/12 and 20/12/2026.
+
+### Security
+- On Vercel, uploads (license photos) pass through a private temporary folder with a random name, made anew by each
+  instance, instead of the fixed `/tmp/car-rental`, which someone else on the machine could have created first (CodeQL,
+  "Insecure temporary file"). Each Vercel instance has its own `/tmp`, so the practical risk was low. Installations
+  with a `data/` folder or `DATA_DIR` are unchanged.
+
+### Fixed
+- **A brief error from Turso's gateway** (502, 503 or 504) no longer fails the page: the step is tried once more after
+  300 ms, on a new connection. A write is repeated only when the gateway says it never reached the database, and nothing
+  is repeated inside a transaction. Such an error at start-up no longer stops the server; it connects on first use.
+
+### Changed (faster)
+- **The console's scheduled run** (`/internal/cron`): the sites are asked first and the console's own jobs run while
+  they work; the alerts check the Turso and Vercel accounts at the same time as the sites, not after them. In a local
+  measurement: 0.97 seconds instead of 1.48, and 1.60 instead of 2.82 when the alerts run too.
+- The alerts read the Turso organization with a call that takes about 60 ms instead of 1.5 seconds, and on Vercel the
+  check-in at `HEALTHCHECK_URL` is sent after the run's answer.
+- Every site's scheduled jobs record their run in one database call instead of three.
+
+### Changed (no visible change)
+- **Node.js 22.13 to 26** (`engines` is now `>=22.13 <27`): Vercel no longer moves the sites to a new major version on
+  its own, and CI also tests Node 26, the version the sites run on.
+- **All the documentation is in English.** The default policy text (`src/default-policy.md`) stays in Hebrew, because
+  the app shows it to its users.
+- The test of the scheduled jobs on a normal server waits for the run to finish instead of a fixed 50 ms, which
+  sometimes failed in CI. 622 tests.
+- Dependencies: `@vercel/functions` 4.0.3 (a major version; it needs Node 22, already the minimum), `nodemailer` 10.6.7,
+  `@simplewebauthn/server` 14.2.0, `eslint` 10.17.0 and `globals` 17.15.0 (both development only).
+
 ## 2.4.1 (06/12/2026)
 
 A small fix, dependency updates and tests; no new features.

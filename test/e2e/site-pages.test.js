@@ -367,3 +367,13 @@ test('passkeys on, inside a site with the console: its main admin is told a pass
   await other.c.post('/me/password', { password: 'Quiet-River-Stone-8' }, '/me/security');
   assert.equal(other.c.flash().text, 'הסיסמה הנוכחית שגויה', 'the current password was not typed');
 });
+
+test('the privacy page covers the license and the pickup and return photos, and stays marked as a draft until approved', async () => {
+  const page = (await client().get('/privacy')).text;
+  assert.match(page, /טיוטה/);
+  assert.match(page, /צילום הרישיון/);
+  assert.match(page, /תמונות מהאיסוף ומההחזרה:<\/strong> שנה/); // handover.purgeOldPhotos()
+  assert.match(page, /30 יום אחרי הדחייה/); // src/jobs.js
+  assert.match(page, /אחרי 90 יום/); // src/jobs.js
+  assert.match((await client().get('/policy')).text, /טיוטה/);
+});

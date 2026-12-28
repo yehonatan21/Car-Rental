@@ -20,6 +20,8 @@ Each client site has its own database (Turso) and its own files. Nothing is shar
 - The console sees each site's counts and its managers' names and emails. Only the console's main admin can look up a
   user (by name, email or phone), and then sees the name, email and phone, never the ID number or the license photo;
   every password set this way is in the site's action log (`manage.password_set`).
+  This is what the console itself shows. A console admin can also **sign in to a site as a manager**, and there sees what
+  any manager sees, ID numbers and license photos included; each such sign-in is logged (`manage.sso`).
 - Deleting an account also removes its name, email, phone and ID number from the action log (the entries stay, as
   "[deleted]") and drops mail waiting for it.
 - License photos are served only to managers, with `Cache-Control: no-store`, and are never linked publicly.

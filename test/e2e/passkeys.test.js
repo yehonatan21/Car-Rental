@@ -113,6 +113,15 @@ test('levels: until an owner is chosen every manager acts as one; then only the 
   await m.post(`/admin/users/${boss.id}/level`, { level: 'owner' }, `/admin/users/${boss.id}`);
   assert.equal(db.prepare('SELECT admin_level FROM users WHERE id = ?').get(boss.id).admin_level, 'owner');
 
+  // Each one's card names their level and what it allows.
+  const permissions = async (u) => /<section class="card" id="permissions">[\s\S]*?<\/section>/.exec((await m.get(`/admin/users/${u.id}`)).text)[0];
+  const ownerCard = await permissions(boss);
+  assert.match(ownerCard, /badge-active">בעלים</);
+  assert.match(ownerCard, /גישה מלאה, וגם: מינוי והסרה של מנהלים/);
+  const viewerCard = await permissions(viewer);
+  assert.match(viewerCard, /badge-pending">צפייה בלבד</);
+  assert.match(viewerCard, /רואה את כל ממשק הניהול, אבל לא יכול לשנות דבר/);
+
   // Now: the manager can no longer change managers or delete users.
   await m.post(`/admin/users/${plain.id}/make-admin`, {}, `/admin/users/${plain.id}`);
   assert.match(m.flash().text, /רק הבעלים/);

@@ -41,6 +41,21 @@ test('every page links the manifest; the manifest names the site, in Hebrew, rig
   assert.deepEqual(m.shortcuts.map((s) => s.url), ['/bookings/new', '/me']);
 });
 
+test('the name under the icon: whole words up to 12 characters, or the start of one long word', async () => {
+  const { saveBrand } = require('../../src/brand');
+  const shortNameFor = async (name) => {
+    saveBrand({ org_name: name });
+    return (await fetch(`${srv.base}/manifest.webmanifest`).then((r) => r.json())).short_name;
+  };
+  try {
+    assert.equal(await shortNameFor('רכב קהילתי'), 'רכב קהילתי');
+    assert.equal(await shortNameFor('רכב קהילתי בית חגי'), 'רכב קהילתי');
+    assert.equal(await shortNameFor('CommunityCarSharing'), 'CommunityCar');
+  } finally {
+    saveBrand({ org_name: '' });
+  }
+});
+
 test('icons are PNGs in the site\'s own colour, and follow a colour change', async () => {
   const { saveBrand } = require('../../src/brand');
   const get = async (p) => Buffer.from(await (await fetch(srv.base + p)).arrayBuffer());

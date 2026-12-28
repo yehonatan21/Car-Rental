@@ -159,11 +159,29 @@ test('the reminders card: a run just now, a late one by an unknown trigger, and 
     c = await card();
     assert.match(c, /לפני 45 דקות\) · manual/, 'minutes, and a trigger without a name of its own');
     assert.match(c, /מאחר/);
+    // How long the run took is saved in whole milliseconds: 0 (or not saved yet) is "unknown".
+    const { lastRun } = require('../../src/jobs');
+    assert.equal(lastRun().ms, 5);
+    db.prepare("UPDATE job_state SET value = '0' WHERE key = 'last_run_ms'").run();
+    assert.equal(lastRun().ms, null);
     set(null);
     assert.match(await card(), /התזכורות טרם רצו/);
   } finally {
     set(null);
     for (const r of saved) db.prepare('INSERT INTO job_state (key, value) VALUES (?, ?)').run(r.key, r.value);
+  }
+});
+
+test('the e-mail card names how the connection to the mail server is encrypted', async () => {
+  const card = async (smtp) => {
+    config.smtp = smtp;
+    return (await admin.get('/admin/settings?tab=integrations')).text.match(/<section class="card" id="email">[\s\S]*?<\/section>/)[0];
+  };
+  try {
+    assert.match(await card({ host: 'smtp.x', port: 465, secure: true }), /smtp\.x:465<\/code> \(TLS\)/);
+    assert.match(await card({ host: 'smtp.x', port: 587, secure: false }), /smtp\.x:587<\/code> \(STARTTLS\)/);
+  } finally {
+    config.smtp = null;
   }
 });
 

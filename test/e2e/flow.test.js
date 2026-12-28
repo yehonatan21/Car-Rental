@@ -182,7 +182,13 @@ test('users cannot see or cancel other users\' bookings', async () => {
   assert.equal(getBooking(bobBooking.id).status, 'approved');
   assert.match(alice.flash().text, /לא נמצאה/);
   assert.equal((await alice.get(`/admin/bookings/${bobBooking.id}`)).status, 403);
-  assert.doesNotMatch((await alice.get('/me/bookings')).text, /bob/);
+  // By the row, not by a word like "bob": the page's random form tokens can contain any short word.
+  const row = `id="b-${bobBooking.id}"`;
+  assert.ok((await bob.get('/me/bookings')).text.includes(row), 'on his own page');
+  const page = await alice.get('/me/bookings');
+  assert.equal(page.status, 200);
+  assert.ok(!page.text.includes(row), 'not on hers');
+  assert.ok(!page.text.includes('bob@test.org'));
 });
 
 test('late cancellation of an approved booking is reserved for the admin', async () => {
